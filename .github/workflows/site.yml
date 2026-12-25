@@ -21,8 +21,7 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Unpack the site and set its address
         run: |
-          [ -f rabi.zip ] || cat rabi.zip.part* > rabi.zip
-          mkdir site && unzip -q rabi.zip -d site
+          for z in site mag; do cat $z.zip.part* > /tmp/$z.zip; unzip -q -o /tmp/$z.zip -d site; done
           grep -rlZ "https://rabi-site.example/" site | xargs -0 sed -i "s#https://rabi-site.example/#${{ steps.pages.outputs.base_url }}/#g"
       - uses: actions/upload-pages-artifact@v3
         with:

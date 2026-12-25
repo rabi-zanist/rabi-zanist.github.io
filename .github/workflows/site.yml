@@ -1,0 +1,31 @@
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Unpack the site and set its address
+        run: |
+          [ -f rabi.zip ] || cat rabi.zip.part* > rabi.zip
+          mkdir site && unzip -q rabi.zip -d site
+          grep -rlZ "https://rabi-site.example/" site | xargs -0 sed -i "s#https://rabi-site.example/#${{ steps.pages.outputs.base_url }}/#g"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: go
+        uses: actions/deploy-pages@v4

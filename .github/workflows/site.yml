@@ -19,17 +19,9 @@ jobs:
       - uses: actions/checkout@v4
       - id: pages
         uses: actions/configure-pages@v5
-      - name: Unpack the site
+      - name: Put the site together
         run: |
-          # each set is NAME.zip.part0, part1 ...; NAME.count says how many pieces count. rabi and site are old sets
-          for z in $(ls *.zip.part0 | sed 's/.zip.part0//' | grep -vxE 'rabi|site'); do
-            ls $z.zip.part* | head -n "$(cat $z.count 2>/dev/null || echo 99)" | xargs cat > /tmp/$z.zip; unzip -q -o /tmp/$z.zip -d site
-          done
-      - name: Add what was written in the admin page
-        run: |
-          cp -r admin site/admin
-          pip install -q pillow --break-system-packages || true
-          python3 content/apply.py site
+          bash content/unpack.sh
           echo "${{ github.sha }}" > site/admin/rev.txt
       - name: Set the address
         run: grep -rlZ "https://rabi-site.example/" site | xargs -0 sed -i "s#https://rabi-site.example/#${{ steps.pages.outputs.base_url }}/#g"

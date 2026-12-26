@@ -1,0 +1,55 @@
+name: Voice
+# after each publish: reads new or changed articles aloud (Vekol TTS by Revge, CC BY-NC 4.0), saves the sound in voice/ and publishes again
+on:
+  workflow_run:
+    workflows: [Website]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: voice
+jobs:
+  voice:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: look
+        run: |
+          SKIP='rabi|site|mag.*|pics|cards' bash content/unpack.sh
+          python3 content/voice.py site list | tee /tmp/n
+          echo "n=$(grep -oE '[0-9]+' /tmp/n | tail -1)" >> "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.n != '0'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/tts
+          key: vekol-724942e
+      - if: steps.look.outputs.n != '0'
+        name: Read aloud
+        env:
+          TTS: /tmp/tts
+        run: |
+          if [ ! -f /tmp/tts/model.onnx ]; then
+            rm -rf /tmp/tts; git clone -q https://github.com/Revge/vekol-tts-ckb-edge /tmp/tts; git -C /tmp/tts checkout -q 724942e959709f024f0eecdcf67fde4616a9ab42
+            curl -sfL --retry 4 -o /tmp/tts/model.onnx https://huggingface.co/RevgeAI/vekol-tts-ckb-edge/resolve/main/model.onnx
+          fi
+          echo "92a30317e6e9a5bf7f61cca4e6f37d7ecff495677169e83e085757760c033f39  /tmp/tts/model.onnx" | sha256sum -c
+          python3 -m venv /tmp/py; /tmp/py/bin/pip install -q onnxruntime numpy scipy huggingface_hub
+          command -v ffmpeg > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg > /dev/null; }
+          /tmp/py/bin/python content/voice.py site 18
+      - if: steps.look.outputs.n != '0'
+        name: Save and publish again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "voice"; git config user.email "voice@users.noreply.github.com"
+          git add voice
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "Voices"
+          for k in 1 2 3 4 5; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; sleep 5; done
+          gh workflow run site.yml --ref main

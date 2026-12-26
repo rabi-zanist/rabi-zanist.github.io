@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.go.outputs.page_url }}
+      url: ${{ steps.pages.outputs.base_url }}
     steps:
       - uses: actions/checkout@v4
       - id: pages
@@ -35,5 +35,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - id: go
+      # GitHub sometimes answers "deployment failed, try again later", so try up to three times
+      - id: go1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.go1.outcome == 'failure'
+        run: sleep 45
+      - id: go2
+        if: steps.go1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.go2.outcome == 'failure'
+        run: sleep 90
+      - if: steps.go2.outcome == 'failure'
         uses: actions/deploy-pages@v4

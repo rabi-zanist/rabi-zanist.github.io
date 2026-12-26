@@ -28,6 +28,7 @@ jobs:
       - name: Add what was written in the admin page
         run: |
           cp -r admin site/admin
+          pip install -q pillow --break-system-packages || true
           python3 content/apply.py site
           echo "${{ github.sha }}" > site/admin/rev.txt
       - name: Set the address

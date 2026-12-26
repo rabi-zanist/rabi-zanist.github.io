@@ -1,0 +1,105 @@
+"""Puts what was written in /admin/ into the finished site. Runs on GitHub at every publish: python3 content/apply.py site
+content/posts/<id>.json  a new post, or a changed copy of an old article with the same id ({"id":..,"trash":true} takes it off the site)
+content/pages/<name>.json  {"path":"about.html","main":"..."} the changed inside of a fixed page
+content/img/*  uploaded pictures, served from /up/"""
+import json, re, sys, pathlib, shutil, html, traceback
+C = pathlib.Path(__file__).resolve().parent; W = pathlib.Path(sys.argv[1]); E = lambda t: html.escape(t or "", quote=True)
+rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8")
+MARK = "https://rabi-site.example/"
+def load(d):
+    o = []
+    for f in sorted((C / d).glob("*.json")):
+        try: o.append(json.loads(rd(f)))
+        except Exception: print("skipped, not readable:", f.name)
+    return o
+posts = [p for p in load("posts") if re.fullmatch(r"[\w-]{1,60}", p.get("id", ""))]; pages = load("pages")
+if (C / "img").exists():
+    (W / "up").mkdir(exist_ok=True)
+    for f in (C / "img").iterdir():
+        if f.is_file() and f.name[0] != ".": shutil.copy(f, W / "up" / f.name)
+LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S); HR = re.compile(r'href="(?:\.\./)?(?:a/)?([\w-]+)\.html"')
+SEC = {}; where = {}
+for f in sorted((W / "c").glob("*.html")):
+    s = rd(f); SEC[f.stem] = html.unescape(re.sub("<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", s, re.S)[1]))
+    for li in LI.findall(s):
+        m = re.search(r'href="\.\./a/([\w-]+)\.html"', li)
+        if m: where[m[1]] = f.stem
+own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html")))
+show = lambda d: "/".join(reversed(d.split("-"))) if re.fullmatch(r"\d{4}-\d\d-\d\d", d or "") else (d or "")
+def when(li):
+    m = re.search(r"(\d\d)/(\d\d)/(\d{4})", li); return m[3] + m[2] + m[1] if m else ""
+def pic(p, r): i = p.get("img") or ""; return i if re.match("https?:", i) else r + i if i else ""
+def row(p, r):
+    i = pic(p, r); y = (p.get("date") or "")[:4]
+    c = f'<img src="{E(i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' if i else f'<div class="yr">{y}</div>'
+    return f'<li class="k" data-s="{E(p["sec"])}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(x for x in (show(p.get("date")), SEC[p["sec"]]) if x)}</div></li>'
+def grid(s, ul, items):   # put the items into the page's list, newest first
+    i = s.index(ul) + len(ul); j = s.index("</ul>", i); L = LI.findall(s[i:j])
+    for p, r in items:
+        k = (p.get("date") or "").replace("-", ""); n = next((n for n, x in enumerate(L) if when(x) and when(x) <= k), len(L)); L.insert(n, row(p, r))
+    return s[:i] + "".join(L) + s[j:]
+words = lambda h: html.unescape(re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", h or ""))).strip()
+live = []; gone = set(); TPL = rd(W / "a/l509.html") if (W / "a/l509.html").exists() else rd(sorted((W / "a").glob("*.html"))[0])
+for p in posts:
+    if p.get("trash"): gone.add(p["id"]); continue
+    try:
+        if p.get("sec") not in SEC: p["sec"] = where.get(p["id"], "fizya")
+        f = W / f'a/{p["id"]}.html'; old = f.exists(); s = rd(f) if old else TPL; pid = p["id"]; ti = E(p["title"]); tx = words(p.get("html")); de = E(tx[:155]); i = pic(p, "../"); abs_ = pic(p, MARK)
+        vo = re.search(r'<div class="vo".*?</div>(?=<figure|<img|<div class="t")', s, re.S) if old else None
+        fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i else ""
+        meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"] if p.get("src") else "") if x)
+        art = f'<article><h1>{ti}</h1><div class="m">{meta}</div>{vo[0] if vo else ""}{fig}<div class="t">{p.get("html") or ""}</div>{p.get("extra") or ""}'
+        a, b = s.index("<article>"), s.index('<div class="rel">'); s = s[:a] + art + s[b:]
+        if not old:   # a new page is made from an old one: its related list and address change
+            L = [x for x in LI.findall(rd(W / f'c/{p["sec"]}.html'))][:4]; a = s.index('<div class="rel">'); u = s.index("</ul>", a)
+            s = s[:a] + f'<div class="rel"><h2>بابەتی تر لە {SEC[p["sec"]]}</h2><ul class="l grid">' + "".join(L) + s[u:]
+        s = re.sub(r"<title>.*?</title>", lambda m: f"<title>{ti} | حوسێن ڕابی</title>", s, count=1, flags=re.S)
+        for k, v in (("description", de), ("og:title", ti), ("og:description", de), ("og:url", MARK + f"a/{pid}.html"), ("og:image", E(abs_)), ("og:image:alt", ti), ("twitter:image", E(abs_))):
+            if v: s = re.sub(rf'(<meta (?:name|property)="{k}" content=")[^"]*', lambda m: m[1] + v, s, count=1)
+        s = re.sub(r'(<link rel="canonical" href=")[^"]*', lambda m: m[1] + MARK + f"a/{pid}.html", s, count=1)
+        if not i and not old: s = re.sub(r'<meta (?:name|property)="(?:og:image(?::alt)?|twitter:image)"[^>]*>', "", s)
+        wr(f, s); p["_new"] = not old; p["_text"] = tx; live.append(p)
+    except Exception: print("post left out:", p.get("id")); traceback.print_exc()
+for i in gone:
+    f = W / f"a/{i}.html"
+    if f.exists(): f.unlink()
+by = {p["id"]: p for p in live}; touched = gone | set(by)
+if touched:
+    lists = {"own.html"} | {f"c/{k}.html" for k in SEC}
+    for f in W.rglob("*.html"):
+        n = f.relative_to(W).as_posix(); s = rd(f); r = "../" if "/" in n else ""
+        def fix(m):
+            h = re.search(r'href="(?:\.\./)?a/([\w-]+)\.html"', m[0]); i = h and h[1]
+            if i not in touched: return m[0]
+            if i in gone or n in lists: return ""
+            if 'class="k"' in m[0]: return row(by[i], r)
+            return re.sub(r"<h3>.*?</h3>", lambda _: f'<h3>{E(by[i]["title"])}</h3>', m[0], flags=re.S)
+        t = LI.sub(fix, s)
+        if n == "own.html": t = grid(t, '<ul class="l grid">', [(p, "") for p in live if p.get("own", p["id"] in own)])
+        elif n in lists: t = grid(t, '<ul class="l grid">', [(p, "../") for p in live if p["sec"] == f.stem])
+        if t != s: wr(f, t)
+    ix = W / "index.html"; s = rd(ix)   # numbers on the front page
+    for k in SEC:
+        c = len([x for x in LI.findall(rd(W / f"c/{k}.html")) if "/a/" in x]); s = re.sub(rf'(href="c/{k}\.html">(?:(?!</a>).)*?<span>)\d+', lambda m: m[1] + str(c), s, flags=re.S)
+    wr(ix, s)
+    j = W / "search.json"; F = [x for x in json.loads(rd(j)) if x["i"] not in touched]
+    F = [dict(i=p["id"], t=p["title"], h=f'a/{p["id"]}.html', m=" · ".join(x for x in (show(p.get("date")), SEC[p["sec"]], p.get("by")) if x)) for p in live] + F; wr(j, json.dumps(F, ensure_ascii=False, separators=(",", ":")))
+    for n, keep in (("search-text.json", lambda p: True), ("c/siyaset.json", lambda p: p["sec"] == "siyaset")):
+        j = W / n; X = {k: v for k, v in json.loads(rd(j)).items() if k not in touched}; X.update({p["id"]: p["_text"] for p in live if keep(p)}); wr(j, json.dumps(X, ensure_ascii=False, separators=(",", ":")))
+    j = W / "data.js"; D = json.loads(rd(j)[len("window.D="):]); D["a"] = [x for x in D["a"] if x[0] not in touched] + [[p["id"], p["title"], int(p["date"][:4]), SEC[p["sec"]], pic(p, "")] for p in live if p.get("img") and p.get("date") and p["sec"] != "siyaset"]; wr(j, "window.D=" + json.dumps(D, ensure_ascii=False, separators=(",", ":")))
+    j = W / "sitemap.xml"; s = rd(j)
+    for i in touched: s = re.sub(rf"<url><loc>[^<]*/a/{i}\.html</loc></url>", "", s)
+    wr(j, s.replace("</urlset>", "".join(f'<url><loc>{MARK}a/{p["id"]}.html</loc></url>' for p in live) + "</urlset>"))
+ED = {"about.html": 1, "books.html": 1, "lectures.html": 1, "interviews.html": 1, "issues.html": 1, "photos.html": 1}
+for g in pages:
+    if g.get("path") in ED and g.get("main") and not g.get("trash"):
+        f = W / g["path"]; s = rd(f); m = re.search(r"(<main\b[^>]*>)(.*?)(</main>)", s, re.S); wr(f, s[:m.start(2)] + g["main"] + s[m.end(2):])
+# the list the admin page shows
+own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
+for k in SEC:
+    for li in LI.findall(rd(W / f"c/{k}.html")):
+        m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
+        if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
+O.sort(key=lambda x: x["d"], reverse=True); (W / "admin").mkdir(exist_ok=True)
+wr(W / "admin/index.json", json.dumps(dict(secs=SEC, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
+print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

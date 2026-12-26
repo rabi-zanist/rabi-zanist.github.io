@@ -55,7 +55,7 @@ def card(p, old):   # the picture people see when the link is shared: 1000x525, 
             o.parent.mkdir(exist_ok=True); c.save(o, quality=78); return f"og/{o.name}", w, h
         except Exception as e: print("no share card for", p["id"], repr(e)[:150])
     return "og/index.jpg", 1200, 630
-OLDPIC = {}; live = []; gone = set(); TPL = rd(W / "a/l509.html") if (W / "a/l509.html").exists() else rd(sorted((W / "a").glob("*.html"))[0])
+OLDPIC = {}; REVOICE = []; live = []; gone = set(); TPL = rd(W / "a/l509.html") if (W / "a/l509.html").exists() else rd(sorted((W / "a").glob("*.html"))[0])
 for p in posts:
     if p.get("trash"): gone.add(p["id"]); continue
     try:
@@ -63,7 +63,8 @@ for p in posts:
         f = W / f'a/{p["id"]}.html'; old = f.exists(); s = rd(f) if old else TPL; pid = p["id"]; ti = E(p["title"]); tx = words(p.get("html")); de = E(tx[:155]); i = pic(p, "../")
         if old: OLDPIC[pid] = " ".join("/" + x.split("?")[0] for x in re.findall(r'<img src="(?:\.\./)?([^"]+)', s.split('<div class="t">')[0]))
         cd, cw, ch = card(p, old); abs_ = MARK + cd
-        vo = re.search(r'<div class="vo".*?</div>(?=<figure|<img|<div class="t")', s, re.S) if old else None
+        vo = re.search(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', s, re.S) if old else None
+        if vo and words(s.split('<div class="t">')[1].split('<div class="rel">')[0]) != words((p.get("html") or "") + " " + (p.get("extra") or "")): REVOICE.append(pid)   # the text was changed: it is read again
         fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i else ""
         meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"] if p.get("src") else "") if x)
         art = f'<article><h1>{ti}</h1><div class="m">{meta}</div>{vo[0] if vo else ""}{fig}<div class="t">{p.get("html") or ""}</div>{p.get("extra") or ""}'
@@ -111,6 +112,14 @@ ED = {"about.html": 1, "books.html": 1, "lectures.html": 1, "interviews.html": 1
 for g in pages:
     if g.get("path") in ED and g.get("main") and not g.get("trash"):
         f = W / g["path"]; s = rd(f); m = re.search(r"(<main\b[^>]*>)(.*?)(</main>)", s, re.S); wr(f, s[:m.start(2)] + g["main"] + s[m.end(2):])
+# voices made on GitHub (content/voice.py): their player goes under the title
+VX = C.parent / "voice/index.json"
+for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():
+    f = W / f"a/{i}.html"
+    if f.exists() and (W / f"v/{i}.mp3").exists():
+        s = rd(f); b = f'<div class="vo" data-s="{x["s"]}"><audio controls preload="none" src="../v/{i}.mp3?{x["h"]}"></audio><small>دەنگی دەستکرد: <span dir="ltr">Vekol TTS, Revge, CC BY-NC 4.0</span></small></div><script src="../vo.js" defer></script>'
+        n = re.sub(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', lambda _: b, s, count=1, flags=re.S) if '<div class="vo"' in s else re.sub(r'(<article><h1>.*?</h1><div class="m">.*?</div>)', lambda m: m[1] + b, s, count=1, flags=re.S)
+        if n != s: wr(f, n)
 # the list the admin page shows
 own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
 for k in SEC:
@@ -118,5 +127,5 @@ for k in SEC:
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
         if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
 O.sort(key=lambda x: x["d"], reverse=True); (W / "admin").mkdir(exist_ok=True)
-wr(W / "admin/index.json", json.dumps(dict(secs=SEC, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
+wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

@@ -8,12 +8,17 @@ from multiprocessing import Pool
 ROOT = pathlib.Path(__file__).resolve().parent.parent; W = pathlib.Path(sys.argv[1]); OUT = ROOT / "voice"; IX = OUT / "index.json"; V = None
 KU = "\u0600-\u06ff"; DIG = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 SK = re.compile(r"^\s*(سەرچاوە|ئا\s*:|و\s*:|ن\s*:|نووسینی|نوسینی|ئامادەکردنی|وەرگێڕانی|لینک|بۆ زانیاری زیاتر)")
+def big(m):
+    d = m[0]; w = []
+    while len(d) > 12: w.append("ملیار"); d = d[:-9]
+    n = int(d); return " ".join([f"{n // 1000} هەزار" if n >= 10000 and n % 1000 == 0 else str(n)] + w)
 def clean(t):
     t = re.sub("[هھ]\u200c", "ە", t).replace("ٶ", "ۆ").replace("ؤ", "ۆ")
     t = t.replace("ي", "ی").replace("ى", "ی").replace("ك", "ک").replace("\u200c", "").replace("\u200f", "").replace("\u200e", "").replace("\xa0", " ").translate(DIG)
     t = re.sub(r"https?://\S+|www\.\S+|\S+@\S+", "", t)
     t = re.sub(r"\([^()]*[A-Za-z][^()]*\)", "", t)   # (English name) after a Kurdish one
     t = re.sub(r"(?<=\d)[,٬](?=\d{3})", "", t)
+    t = re.sub(r"\d{16,}", big, t)   # the voice cannot say such long numbers: 114 and 21 zeros -> 114 هەزار ملیار ملیار
     t = re.sub(r"(\d+)\s*[-–]\s*(\d+)", r"\1 تا \2", t)
     t = re.sub(r"(\d+)[.٫](\d+)", lambda m: f"{m[1]} پۆینت {' '.join('سفر' for _ in range(len(m[2]) - len(m[2].lstrip('0'))))} {int(m[2]) if int(m[2]) else ''}", t)
     t = re.sub(r"[%٪]\s*(\d[^\s]*( پۆینت +\d+)?)", r"لە سەدا \1", t); t = re.sub(r"(\d+( پۆینت +\d+)?)\s*[%٪]", r"لە سەدا \1", t)

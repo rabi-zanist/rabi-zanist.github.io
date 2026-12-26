@@ -86,7 +86,7 @@ if touched:
     F = [dict(i=p["id"], t=p["title"], h=f'a/{p["id"]}.html', m=" · ".join(x for x in (show(p.get("date")), SEC[p["sec"]], p.get("by")) if x)) for p in live] + F; wr(j, json.dumps(F, ensure_ascii=False, separators=(",", ":")))
     for n, keep in (("search-text.json", lambda p: True), ("c/siyaset.json", lambda p: p["sec"] == "siyaset")):
         j = W / n; X = {k: v for k, v in json.loads(rd(j)).items() if k not in touched}; X.update({p["id"]: p["_text"] for p in live if keep(p)}); wr(j, json.dumps(X, ensure_ascii=False, separators=(",", ":")))
-    j = W / "data.js"; D = json.loads(rd(j)[len("window.D="):]); D["a"] = [x for x in D["a"] if x[0] not in touched] + [[p["id"], p["title"], int(p["date"][:4]), SEC[p["sec"]], pic(p, "")] for p in live if p.get("img") and p.get("date") and p["sec"] != "siyaset"]; wr(j, "window.D=" + json.dumps(D, ensure_ascii=False, separators=(",", ":")))
+    j = W / "data.js"; D = json.loads(rd(j)[len("window.D="):]); D["o"] = [x for x in D.get("o", []) if x[0] not in touched]; D["a"] = [x for x in D["a"] if x[0] not in touched] + [[p["id"], p["title"], int(p["date"][:4]), SEC[p["sec"]], pic(p, "")] for p in live if p.get("img") and p.get("date") and p["sec"] != "siyaset"]; wr(j, "window.D=" + json.dumps(D, ensure_ascii=False, separators=(",", ":")))
     j = W / "sitemap.xml"; s = rd(j)
     for i in touched: s = re.sub(rf"<url><loc>[^<]*/a/{i}\.html</loc></url>", "", s)
     wr(j, s.replace("</urlset>", "".join(f'<url><loc>{MARK}a/{p["id"]}.html</loc></url>' for p in live) + "</urlset>"))

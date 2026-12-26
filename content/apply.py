@@ -20,7 +20,9 @@ if (C / "img").exists():
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S); HR = re.compile(r'href="(?:\.\./)?(?:a/)?([\w-]+)\.html"')
 SEC = {}; where = {}
 for f in sorted((W / "c").glob("*.html")):
-    s = rd(f); SEC[f.stem] = html.unescape(re.sub("<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", s, re.S)[1]))
+    s = rd(f)
+    if '<ul class="l grid">' not in s: continue   # an old address that only forwards
+    SEC[f.stem] = html.unescape(re.sub("<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", s, re.S)[1]))
     for li in LI.findall(s):
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li)
         if m: where[m[1]] = f.stem
@@ -39,12 +41,28 @@ def grid(s, ul, items):   # put the items into the page's list, newest first
         k = (p.get("date") or "").replace("-", ""); n = next((n for n, x in enumerate(L) if when(x) and when(x) <= k), len(L)); L.insert(n, row(p, r))
     return s[:i] + "".join(L) + s[j:]
 words = lambda h: html.unescape(re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", h or ""))).strip()
-live = []; gone = set(); TPL = rd(W / "a/l509.html") if (W / "a/l509.html").exists() else rd(sorted((W / "a").glob("*.html"))[0])
+def card(p, old):   # the picture people see when the link is shared: 1000x525, light, on this site
+    o = W / f'og/a-{p["id"]}.jpg'; i = p.get("img") or ""
+    if old and o.exists() and ("/" + i).split("?")[0] in OLDPIC.get(p["id"], ""): return f"og/{o.name}", 1000, 525
+    if i:
+        try:
+            import io, urllib.request
+            from PIL import Image, ImageFilter, ImageOps
+            b = urllib.request.urlopen(urllib.request.Request(i, headers={"User-Agent": "rabi-zanist site build"}), timeout=25).read() if re.match("https?:", i) else (W / i).read_bytes()
+            m = Image.open(io.BytesIO(b)); m = ImageOps.exif_transpose(m).convert("RGBA"); z = Image.new("RGB", m.size, "white"); z.paste(m, mask=m.split()[3]); w, h = 1000, 525
+            if 1.3 < z.width / z.height < 2.7 and z.width >= 500: c = ImageOps.fit(z, (w, h))
+            else: c = ImageOps.fit(z, (w, h)).filter(ImageFilter.GaussianBlur(26)); k = ImageOps.contain(z, (w, h)); c.paste(k, ((w - k.width) // 2, (h - k.height) // 2))
+            o.parent.mkdir(exist_ok=True); c.save(o, quality=78); return f"og/{o.name}", w, h
+        except Exception as e: print("no share card for", p["id"], repr(e)[:150])
+    return "og/index.jpg", 1200, 630
+OLDPIC = {}; live = []; gone = set(); TPL = rd(W / "a/l509.html") if (W / "a/l509.html").exists() else rd(sorted((W / "a").glob("*.html"))[0])
 for p in posts:
     if p.get("trash"): gone.add(p["id"]); continue
     try:
         if p.get("sec") not in SEC: p["sec"] = where.get(p["id"], "fizya")
-        f = W / f'a/{p["id"]}.html'; old = f.exists(); s = rd(f) if old else TPL; pid = p["id"]; ti = E(p["title"]); tx = words(p.get("html")); de = E(tx[:155]); i = pic(p, "../"); abs_ = pic(p, MARK)
+        f = W / f'a/{p["id"]}.html'; old = f.exists(); s = rd(f) if old else TPL; pid = p["id"]; ti = E(p["title"]); tx = words(p.get("html")); de = E(tx[:155]); i = pic(p, "../")
+        if old: OLDPIC[pid] = " ".join("/" + x.split("?")[0] for x in re.findall(r'<img src="(?:\.\./)?([^"]+)', s.split('<div class="t">')[0]))
+        cd, cw, ch = card(p, old); abs_ = MARK + cd
         vo = re.search(r'<div class="vo".*?</div>(?=<figure|<img|<div class="t")', s, re.S) if old else None
         fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i else ""
         meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"] if p.get("src") else "") if x)
@@ -54,10 +72,9 @@ for p in posts:
             L = [x for x in LI.findall(rd(W / f'c/{p["sec"]}.html'))][:4]; a = s.index('<div class="rel">'); u = s.index("</ul>", a)
             s = s[:a] + f'<div class="rel"><h2>بابەتی تر لە {SEC[p["sec"]]}</h2><ul class="l grid">' + "".join(L) + s[u:]
         s = re.sub(r"<title>.*?</title>", lambda m: f"<title>{ti} | حوسێن ڕابی</title>", s, count=1, flags=re.S)
-        for k, v in (("description", de), ("og:title", ti), ("og:description", de), ("og:url", MARK + f"a/{pid}.html"), ("og:image", E(abs_)), ("og:image:alt", ti), ("twitter:image", E(abs_))):
+        for k, v in (("description", de), ("og:title", ti), ("og:description", de), ("og:url", MARK + f"a/{pid}.html"), ("og:image", E(abs_)), ("og:image:alt", ti), ("twitter:image", E(abs_)), ("og:image:width", str(cw)), ("og:image:height", str(ch))):
             if v: s = re.sub(rf'(<meta (?:name|property)="{k}" content=")[^"]*', lambda m: m[1] + v, s, count=1)
         s = re.sub(r'(<link rel="canonical" href=")[^"]*', lambda m: m[1] + MARK + f"a/{pid}.html", s, count=1)
-        if not i and not old: s = re.sub(r'<meta (?:name|property)="(?:og:image(?::alt)?|twitter:image)"[^>]*>', "", s)
         wr(f, s); p["_new"] = not old; p["_text"] = tx; live.append(p)
     except Exception: print("post left out:", p.get("id")); traceback.print_exc()
 for i in gone:

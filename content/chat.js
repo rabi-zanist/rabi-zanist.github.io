@@ -5,7 +5,7 @@
   var svg = function (d, s) { return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
   var btn = el('button', 'rc-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'rc');
-  btn.innerHTML = svg('M4 5h16v11H9l-5 4zM9 10.500h.01M12 10.500h.01M15 10.500h.01', 22) + '<span>پرسیار بکە</span>';
+  btn.innerHTML = svg('M4 5h16v11H9l-5 4zM9 10.500h.01M12 10.500h.01M15 10.500h.01', 22) + '<span>ژیری دەستکرد</span>';
   var box = el('section', 'rc'); box.id = 'rc'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'پرسیاری زانستی');
   box.innerHTML = '<header><b>پرسیاری زانستی</b><button type="button" aria-label="داخستن">' + svg('M6 6l12 12M18 6 6 18', 22) + '</button></header>' +
     '<div class="rc-log" aria-live="polite"></div><form><input name="q" maxlength="400" autocomplete="off" placeholder="پرسیارێکی زانستی بنووسە..." aria-label="پرسیارەکەت"><button aria-label="ناردن">' + svg('M20 12H5M11 5l-7 7 7 7', 22) + '</button></form>' +
@@ -116,7 +116,7 @@
   // the button beside the search boxes: the words typed there go to the question box
   ['sbox', 'sf'].forEach(function (id) {
     var f = document.getElementById(id), i = f && f.querySelector('input'); if (!i) return;
-    var b = el('button', 'askb', 'ژیریی دەستکرد'); b.type = 'button'; b.title = 'پرسیارەکەت بنووسە و لێرە بدە: لە بابەتەکانی ماڵپەڕەکەوە وەڵامت دەداتەوە';
+    var b = el('button', 'askb', 'ژیری دەستکرد'); b.type = 'button'; b.title = 'پرسیارەکەت بنووسە و لێرە بدە: لە بابەتەکانی ماڵپەڕەکەوە وەڵامت دەداتەوە';
     b.onclick = function () { var t = i.value; if (id === 'sbox') f.hidden = true; open(true); if (t.trim().length > 1) { send(t); i.value = ''; } }; f.appendChild(b);
   });
   // ---- a short summary of the article, on request

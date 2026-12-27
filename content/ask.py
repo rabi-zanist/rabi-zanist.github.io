@@ -15,6 +15,21 @@ def parts(w):   # 130 to 230 words each, cut at the end of a sentence where ther
     if len(c) > 40 or not P: P.append(" ".join(c))
     elif c: P[-1] += " " + " ".join(c)
     return [x for x in P if len(x) > 60]
+def site(W, posts, cats):   # what the site itself holds, read from its own pages at every publish, so the helper can answer "how many books are there"
+    main = lambda f: re.search(r"<main\b.*?</main>", rd(W / f), re.S)[0]; tx = lambda s: " ".join(html.unescape(re.sub("<[^>]+>", " ", s)).split()); L = []
+    def items(s): return [", ".join(x for x in [tx(re.search(r"<h3.*?</h3>", k, re.S)[0])] + [tx(m) for m in re.findall(r'<div class="m[^"]*">(.*?)</div>', k, re.S)] if x) for k in re.findall(r'<li class="k".*?</li>', s, re.S)]
+    n = {}
+    for x in posts: n[x["s"]] = n.get(x["s"], 0) + 1
+    L.append(f"The site has {len(posts)} articles. By category: " + "; ".join(f'{c["name"]}: {n[c["k"]]}' for c in cats if n.get(c["k"])) + ".")
+    h = re.split(r"<h2\b", main("books.html")); g = [(tx("<h2" + x.split("</h2>")[0]), items(x)) for x in h[1:]]; g = [x for x in g if x[1]]
+    L.append(f"Books page «کتێبەکان»: {sum(len(x[1]) for x in g)} books in total. " + " ".join(f"{a} ({len(b)}): " + "; ".join(b) + "." for a, b in g))
+    s = main("issues.html"); m = [(tx(a), tx(b)) for a, b in re.findall(r"<span><b>(.*?)</b><span class=\"m\">(.*?)</span>", s, re.S)]
+    L.append(f"Magazines page «گۆڤارەکان»: {len(m)} magazines, all edited by Hossein Rabi, to read online: " + "; ".join(f"{a} ({b})" for a, b in m) + ".")
+    k = items(main("lectures.html")); L.append(f"University lectures page «وانەکان»: {len(k)} lecture sites: " + "; ".join(k) + ".")
+    L.append("Interviews page «چاوپێکەوتنەکان»: " + tx(re.search(r"<p>.*?</p>", main("interviews.html"), re.S)[0]))
+    L.append("Magazine archive page «لڤینی زانستی»: " + tx(re.search(r"<p>.*?</p>", main("magazine.html"), re.S)[0]))
+    L.append("About page «دەربارە»: " + tx(re.sub(r"<h1.*?</h1>", "", main("about.html"), flags=re.S)))
+    wr(W / "ask/site.json", json.dumps(dict(p=L), ensure_ascii=False))
 def build(W, posts, cats):
     if not API: return
     ok = {c["k"] for c in cats if c.get("ai", True)}; A = []; (W / "ask").mkdir(exist_ok=True)
@@ -22,6 +37,8 @@ def build(W, posts, cats):
         if p["s"] not in ok: continue
         P = parts(text(rd(W / f'a/{p["id"]}.html')))
         if P: A.append([p["id"], p["t"], P]); wr(W / f'ask/{p["id"]}.json', json.dumps(dict(t=p["t"], p=P), ensure_ascii=False))
+    try: site(W, posts, cats)
+    except Exception as e: print("site facts left out:", repr(e)); wr(W / "ask/site.json", '{"p":[]}')
     wr(W / "ask.json", json.dumps(A, ensure_ascii=False, separators=(",", ":"))); wr(W / "chat.js", rd(C / "chat.js").replace("__API__", API)); j = W / "s.css"; s = rd(j)
     r = W / "robots.txt"; t = rd(r)
     if "/ask/" not in t: wr(r, t.replace("Allow: /\n", "Allow: /\nDisallow: /ask/\n", 1))
@@ -36,7 +53,7 @@ def build(W, posts, cats):
         s = rd(f)
         if "</nav>" not in s or "chat.js" in s: continue
         r = "../" * (len(d) - 1); s = re.sub(r'(<footer>.*?)<a href="[^"]*">سەرچاوەی وێنەکان</a>', lambda m: m[1] + f'<a href="{r}photos.html">سەرچاوەی وێنەکان</a> · <a href="{r}stats.html">{t}</a>', s, count=1, flags=re.S)
-        wr(f, s.replace("</body>", f'<script src="{r}chat.js?6" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
+        wr(f, s.replace("</body>", f'<script src="{r}chat.js?7" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
     v = format(zlib.crc32((W / "s.css").read_bytes()), "08x")   # a new address when the look changes, so nobody keeps an old copy
     for f in W.rglob("*.html"):
         s = rd(f); n = re.sub(r's\.css\?\w+"', f's.css?{v}"', s)

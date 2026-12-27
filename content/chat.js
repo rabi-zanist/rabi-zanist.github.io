@@ -87,6 +87,12 @@
     var seen = {}; refs.forEach(function (f) { seen[f.id] = f; });
     if (refs.length) { var s = el('div', 'rc-src'); s.appendChild(el('span', '', 'ئەم بابەتانە یارمەتیت دەدەن:')); Object.keys(seen).forEach(function (i) { var a = el('a', '', seen[i].t); a.href = root + 'a/' + i + '.html'; s.appendChild(a); }); d.appendChild(s); }
   };
+  // questions about the site itself get links to its pages
+  var PAGES = [[/کت[ێی]ب|\bbooks?\b/i, 'books.html', 'کتێبەکان'], [/گ[ۆو][ڤف]ار|magazine/i, 'issues.html', 'گۆڤارەکان'], [/وانە|lecture/i, 'lectures.html', 'وانەکان'], [/چاوپ[ێی]کەوتن|interview/i, 'interviews.html', 'چاوپێکەوتنەکان'], [/ڕابی|رابی|حوس[ێی]ن|حس[ێی]ن|\brabi\b|hoss?[ie]*n/i, 'about.html', 'دەربارە']];
+  var pages = function (d, q) {
+    var l = PAGES.filter(function (x) { return x[0].test(q); }); if (!l.length || d.querySelector('.rc-src')) return;
+    var s = el('div', 'rc-src'); s.appendChild(el('span', '', 'لاپەڕەکان:')); l.forEach(function (x) { var a = el('a', '', x[2]); a.href = root + x[1]; s.appendChild(a); }); d.appendChild(s); log.scrollTop = log.scrollHeight;
+  };
   var send = async function (q) {
     q = q.trim(); if (busy || q.length < 2) return; busy = true; inp.value = '';
     say('me', q); var d = say('bot'); d.classList.add('wait'); d.appendChild(el('p', '', 'دەگەڕێم...')); var refs = [];
@@ -104,7 +110,7 @@
           if (!/[\u0400-\u052f\u3040-\u9fff\uac00-\ud7af]/.test(q)) text = text.replace(/[\u0400-\u052f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g, '');   // the model sometimes slips into another script
           if (text) { d.classList.remove('wait'); draw(d, text, refs); }
         }
-        clearTimeout(tm); if (text.trim()) { draw(d, text, refs, true); prev = q; } else fallback(d, 'ai', refs);
+        clearTimeout(tm); if (text.trim()) { draw(d, text, refs, true); pages(d, q); prev = q; } else fallback(d, 'ai', refs);
       }
     } catch (x) { fallback(d, 'net', refs); }
     d.classList.remove('wait'); busy = false;

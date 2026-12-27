@@ -1,0 +1,13 @@
+
+/* what can be built in the admin editor */
+.b-2,.b-3{display:grid;gap:22px 34px;align-items:center;margin:18px 0}.b-2{grid-template-columns:1fr 1fr}.b-2.r1{grid-template-columns:1fr 2fr}.b-2.r2{grid-template-columns:2fr 1fr}.b-3{grid-template-columns:repeat(3,1fr);align-items:start}.b-c>:first-child{margin-top:0}.b-c>:last-child{margin-bottom:0}
+.b-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:18px 0}.b-gal figure{margin:0;width:auto!important}.b-gal img{aspect-ratio:4/3;object-fit:cover}
+.b-vid{position:relative;aspect-ratio:16/9;margin:18px 0;background:#111}.b-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.b-btn a{display:inline-block;background:var(--red);color:#fff!important;text-decoration:none;padding:9px 28px;font-weight:700;line-height:1.7}.b-btn a:hover{filter:brightness(1.2)}.b-btn.o a{background:none;color:inherit!important;box-shadow:inset 0 0 0 2px currentColor}
+.b-gap{height:40px}.b-gap.s{height:16px}.b-gap.l{height:90px}.t hr,.pg hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+.t .al-c,.t .al-c *,.pg .al-c,.pg .al-c *{text-align:center!important;text-align-last:center!important}.t .al-e,.t .al-e *,.pg .al-e,.pg .al-e *{text-align:end!important;text-align-last:end!important}.t .al-s,.pg .al-s{text-align:start!important}figure.al-c,img.al-c{margin-inline:auto}figure.al-e,img.al-e{margin-inline-start:auto}
+figure.fl{float:inline-start;margin:8px 0 10px 24px}[dir=ltr] figure.fl{margin:8px 24px 10px 0}
+.cl-a{color:var(--red)}.dk .cl-a{color:var(--lk)}.cl-g{color:var(--gold)}.cl-s{color:var(--soft)}.cl-n{color:var(--ink)}:is(.b-bg-r,.b-bg-d,.b-bg-i) .cl-n{color:#fff}.sz-l .sz-n{font-size:.74em}.sz-s .sz-n{font-size:1.136em}.sz-l{font-size:1.35em;line-height:1.7}.sz-s{font-size:.88em}
+section.b-p-s{padding:20px 0}section.b-p-l{padding:96px 0}.b-p-l h2{font-size:clamp(1.9rem,5vw,2.7rem)}.b-bg-n{background:none!important}.b-bg-a{background:#f3f1ec}.dk .b-bg-a{background:#221f1b}.b-bg-r{background:var(--red)}.b-bg-d{background:var(--deep,#2a070c)}.b-bg-i{background-position:center;background-size:cover}
+:is(.b-bg-r,.b-bg-d,.b-bg-i),:is(.b-bg-r,.b-bg-d,.b-bg-i) :is(a,figcaption,.cl-a,.cl-s){color:#fff}.b-bg-r .b-btn a{background:#fff;color:#1a1a1a!important}
+@media(max-width:700px){.b-2,.b-2.r1,.b-2.r2,.b-3{grid-template-columns:1fr}figure.fl{float:none;margin:18px 0;width:auto!important}section.b-p-l{padding:56px 0}}

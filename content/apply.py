@@ -115,6 +115,11 @@ ED = {"about.html": 1, "books.html": 1, "lectures.html": 1, "interviews.html": 1
 for g in pages:
     if g.get("path") in ED and g.get("main") and not g.get("trash"):
         f = W / g["path"]; s = rd(f); m = re.search(r"(<main\b[^>]*>)(.*?)(</main>)", s, re.S); wr(f, s[:m.start(2)] + g["main"] + s[m.end(2):])
+    elif not g.get("trash"):
+        try: sections.page(W, TPL, g)
+        except Exception: print("page left out:", g.get("path")); traceback.print_exc()
+top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W)
+sections.after(W)
 # voices made on GitHub (content/voice.py): their player goes under the title
 VX = C.parent / "voice/index.json"
 for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():
@@ -123,7 +128,6 @@ for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():
         s = rd(f); b = f'<div class="vo" data-s="{x["s"]}"><audio controls preload="none" src="../v/{i}.mp3?{x["h"]}"></audio><small>دەنگی دەستکرد: <span dir="ltr">Vekol TTS, Revge, CC BY-NC 4.0</span></small></div><script src="../vo.js" defer></script>'
         n = re.sub(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', lambda _: b, s, count=1, flags=re.S) if '<div class="vo"' in s else re.sub(r'(<article><h1>.*?</h1><div class="m">.*?</div>)', lambda m: m[1] + b, s, count=1, flags=re.S)
         if n != s: wr(f, n)
-top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W); sections.after(W)
 # the list the admin page shows
 own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
 for k in SEC:
@@ -131,5 +135,5 @@ for k in SEC:
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
         if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
 O.sort(key=lambda x: x["d"], reverse=True); (W / "admin").mkdir(exist_ok=True)
-wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
+wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, nav=sections.NAV, look=sections.CFG["look"], lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED] + sections.PAGES), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

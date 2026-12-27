@@ -6,6 +6,7 @@ In "home" an id "cat-<address>" is a row of the newest posts of that category, a
 import json, re, html
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t or "", quote=True)
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S); KEY = re.compile(r"[a-z0-9][a-z0-9-]{0,40}"); UL = '<ul class="l grid">'; SITE = "https://rabi-site.example/"
+NOAI = {"siyaset", "barudoxiroj"}   # political: the question box does not read them unless this is changed in /admin/
 LOCK = ["fizya", "siyaset"]   # new posts fall back to the first; the second has its own text search
 NEWS = {"zanistiroj": ("زانستی ڕۆژ", "هەواڵ و بابەتی زانستیی ڕۆژ"), "barudoxiroj": ("بارودۆخی ڕۆژ", "بابەت لەسەر بارودۆخی ڕۆژ")}
 CATS = []; HOME = []; NAV = []; PAGES = []; CFG = {}
@@ -47,7 +48,7 @@ def before(W, C, posts):
     have = {c["k"] for c in CFG["cats"]}; seen = set()
     for c in CFG["cats"] + [b for b in base if b["k"] not in have]:
         if c["k"] in CFG["gone"] or c["k"] in seen: continue
-        seen.add(c["k"]); CATS.append({x: c.get(x, "") for x in ("k", "name", "desc", "img")} | {x: bool(c.get(x)) for x in ("grid", "menu", "slides")})
+        seen.add(c["k"]); CATS.append({x: c.get(x, "") for x in ("k", "name", "desc", "img")} | {x: bool(c.get(x)) for x in ("grid", "menu", "slides")} | {"ai": bool(c.get("ai", c["k"] not in NOAI))})
     for c in CATS:
         new = c["k"] not in P
         if new: make(W, c["k"])

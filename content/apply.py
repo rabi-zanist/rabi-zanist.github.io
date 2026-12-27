@@ -144,6 +144,6 @@ for k in SEC:
     for li in LI.findall(rd(W / f"c/{k}.html")):
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
         if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
-O.sort(key=lambda x: x["d"], reverse=True); (W / "admin").mkdir(exist_ok=True)
+O.sort(key=lambda x: x["d"], reverse=True); import ask; ask.build(W, O, sections.CATS); (W / "admin").mkdir(exist_ok=True)
 wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, nav=sections.NAV, look=sections.CFG["look"], lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED] + sections.PAGES), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

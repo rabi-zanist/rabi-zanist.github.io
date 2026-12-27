@@ -16,10 +16,7 @@
   var say = function (cls, text) { var d = el('div', 'rc-m ' + cls); if (text) d.appendChild(el('p', '', text)); log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
   var hello = function () {
     if (log.firstChild) return;
-    var d = say('bot', 'سڵاو! پرسیارێکی زانستی بنووسە. لە بابەتەکانی ئەم ماڵپەڕەوە وەڵامت دەدەمەوە.');
-    ['کاتژمێری ناوکی چییە؟', 'چاڵە ڕەشەکان چۆن دروست دەبن؟', 'میکانیکی کوانتەم بە سادەیی چییە؟'].forEach(function (t) {
-      var b = el('button', 'rc-try', t); b.type = 'button'; b.onclick = function () { send(t); }; d.appendChild(b);
-    });
+    say('bot', 'ئەم کاتەت باش! پرسیارێک زانستی بکە.');
   };
   var open = function (o) { box.hidden = !o; btn.hidden = o; btn.setAttribute('aria-expanded', String(o)); if (o) { hello(); inp.focus(); load(); } else btn.focus(); };
   btn.onclick = function () { open(true); };

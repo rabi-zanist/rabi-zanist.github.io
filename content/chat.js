@@ -1,7 +1,7 @@
 // the question box: finds the matching passages here, the answer comes from the helper on Cloudflare (bot/worker.js)
 (function () {
   if (window.top !== window) return;   // not inside the admin's editor
-  var API = '__API__', root = (document.currentScript.getAttribute('src').match(/^(\.\.\/)*/) || [''])[0];
+  var READ = document.currentScript.dataset.read, API = '__API__', root = (document.currentScript.getAttribute('src').match(/^(\.\.\/)*/) || [''])[0];
   var svg = function (d, s) { return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
   var btn = el('button', 'rc-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'rc');
@@ -104,6 +104,7 @@
           var c = await rd.read(); if (c.done) break; buf += dec.decode(c.value, { stream: true });
           var L = buf.split('\n'); buf = L.pop();
           L.forEach(function (l) { if (l.indexOf('data:') || /\[DONE\]/.test(l)) return; try { var j = JSON.parse(l.slice(5)), o = j.choices && j.choices[0]; text += (o ? (o.delta && o.delta.content) || '' : j.response) || ''; } catch (x) {} });
+          if (!/[\u0400-\u052f\u3040-\u9fff\uac00-\ud7af]/.test(q)) text = text.replace(/[\u0400-\u052f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g, '');   // the model sometimes slips into another script
           if (text) { d.classList.remove('wait'); draw(d, text, refs); }
         }
         clearTimeout(tm); if (text.trim()) { draw(d, text, refs, true); prev = q; } else fallback(d, 'ai', refs);
@@ -112,5 +113,32 @@
     d.classList.remove('wait'); busy = false;
   };
   form.onsubmit = function (e) { e.preventDefault(); send(inp.value); };
+  // the button beside the search boxes: the words typed there go to the question box
+  ['sbox', 'sf'].forEach(function (id) {
+    var f = document.getElementById(id), i = f && f.querySelector('input'); if (!i) return;
+    var b = el('button', 'askb', 'ژیریی دەستکرد'); b.type = 'button'; b.title = 'پرسیارەکەت بنووسە و لێرە بدە: لە بابەتەکانی ماڵپەڕەکەوە وەڵامت دەداتەوە';
+    b.onclick = function () { var t = i.value; if (id === 'sbox') f.hidden = true; open(true); if (t.trim().length > 1) { send(t); i.value = ''; } }; f.appendChild(b);
+  });
+  // ---- a short summary of the article, on request
+  var art = location.pathname.match(/\/a\/([\w-]+)\.html$/), ent = document.querySelector('article > .t'), by = document.querySelector('article > .m');
+  if (READ && art && ent && by && ent.textContent.trim().length > 700) {
+    var sb = el('div', 'sumb'), go = el('button', '', 'کورتەی بابەتەکە'), out = el('div', 'sumb-t'), got = false;
+    go.type = 'button'; go.setAttribute('aria-expanded', 'false'); out.hidden = true; out.setAttribute('aria-live', 'polite'); sb.appendChild(go); sb.appendChild(out);
+    var after = document.querySelector('article > .vo') || by; after.parentNode.insertBefore(sb, after.nextSibling);
+    go.onclick = async function () {
+      if (go.disabled) return;
+      if (got) { out.hidden = !out.hidden; go.setAttribute('aria-expanded', String(!out.hidden)); go.textContent = out.hidden ? 'کورتەی بابەتەکە' : 'شاردنەوەی کورتە'; return; }
+      go.disabled = true; go.textContent = 'کورتە ئامادە دەکرێت...'; out.textContent = '';
+      var err = 'ببورە، ئێستا کورتەکە ئامادە نەکرا. تکایە دواتر هەوڵ بدەوە.', lines = [];
+      try {
+        var r = await fetch(API + 'sum', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: art[1] }) }), j = await r.json();
+        if (j.s) lines = j.s.split(/\n+/).map(function (l) { return l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim(); }).filter(Boolean); else err = MSG[j.error] || err;
+      } catch (e) {}
+      go.disabled = false; out.hidden = false;
+      if (!lines.length) { out.appendChild(el('p', '', err)); go.textContent = 'کورتەی بابەتەکە'; return; }
+      got = true; var ul = el('ul'); lines.forEach(function (l) { ul.appendChild(el('li', '', l)); }); out.appendChild(ul); out.appendChild(el('small', '', 'ئەم کورتەیە بە ژیریی دەستکرد نووسراوە و لەوانەیە هەڵەی تێدا بێت.'));
+      go.textContent = 'شاردنەوەی کورتە'; go.setAttribute('aria-expanded', 'true');
+    };
+  }
   window.rzfind = async function (q) { return find(await load(), q).map(function (f) { return f.id + '/' + f.k + ' ' + f.t; }); };
 })();

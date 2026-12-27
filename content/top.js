@@ -1,14 +1,8 @@
-// the two news slideshows at the top of the front page
-(()=>{const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const svg=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-document.querySelectorAll(".nw").forEach((box,nth)=>{const ul=box.querySelector("ul");if(!ul)return;
-const S=[...ul.children],N=S.length;if(N<2)return;let i=0,stop=still,over=false,t=0;const c=box.querySelector(".nc");
-const btn=(d,l,f)=>{const b=document.createElement("button");b.type="button";b.innerHTML=svg(d);b.setAttribute("aria-label",l);b.onclick=f;c.append(b);return b};
-const go=n=>{S[i].className="";i=(n+N)%N;S[i].className="on";num.textContent=(i+1)+" / "+N;t=performance.now()};
-btn("m9 5 7 7-7 7","بابەتی پێشوو",()=>go(i-1));const num=document.createElement("span");num.textContent="1 / "+N;c.append(num);btn("m15 5-7 7 7 7","بابەتی دواتر",()=>go(i+1));
-const p=btn("","",()=>{stop=!stop;lab();t=performance.now()}),lab=()=>{p.innerHTML=svg(stop?"M8 5v14l11-7z":"M8 5v14M16 5v14");p.setAttribute("aria-label",stop?"بجووڵێنە":"ڕایبگرە")};lab();
-box.addEventListener("pointerenter",e=>{if(e.pointerType=="mouse")over=true});box.addEventListener("pointerleave",()=>{over=false;t=performance.now()});
-let x0=null,y0=0,mv=false;ul.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;mv=false},{passive:true});
-ul.addEventListener("touchend",e=>{if(x0===null)return;const q=e.changedTouches[0],dx=q.clientX-x0,dy=q.clientY-y0;x0=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){mv=true;go(i+(dx>0?1:-1));setTimeout(()=>mv=false,400)}},{passive:true});ul.addEventListener("click",e=>{if(mv)e.preventDefault()},true);
-t=performance.now()+nth*3000;   // the two do not change at the same moment
-setInterval(()=>{if(!stop&&!over&&!document.hidden&&!box.contains(document.activeElement)&&performance.now()-t>6500)go(i+1)},500)})})();
+// the big moving picture at the top of the front page: the line over the title is the clock
+document.querySelectorAll(".rot").forEach(r=>{const S=[...r.querySelectorAll(".sd")],H=[...r.querySelectorAll(".hl")];if(S.length<2)return;let c=0;r.classList.add("go");
+const go=n=>{c=(n+S.length)%S.length;[S,H].forEach(L=>L.forEach((e,i)=>e.classList.toggle("on",i==c)))};
+H.forEach((h,i)=>{h.addEventListener("animationend",()=>go(c+1));h.addEventListener("pointerenter",e=>{if(e.pointerType=="mouse"&&i!=c)go(i)});h.addEventListener("focus",()=>{if(i!=c)go(i)})});
+const p=r.querySelector(".ps");p.onclick=()=>p.setAttribute("aria-label",r.classList.toggle("stop")?"بجووڵێنە":"ڕایبگرە");
+let x=null,y=0,m=0;r.addEventListener("touchstart",e=>{x=e.touches[0].clientX;y=e.touches[0].clientY;m=0},{passive:true});r.addEventListener("touchend",e=>{const q=e.changedTouches[0],d=q.clientX-x;if(Math.abs(d)>45&&Math.abs(d)>1.5*Math.abs(q.clientY-y)){m=1;go(c+(d>0?1:-1));setTimeout(()=>m=0,400)}},{passive:true});r.addEventListener("click",e=>{if(m)e.preventDefault()},true)});
+// the parts further down rise in as they are reached
+if("IntersectionObserver" in window&&self===top){const o=new IntersectionObserver(L=>L.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");o.unobserve(e.target)}}),{rootMargin:"0px 0px -6% 0px"});document.querySelectorAll('main>section[id^="hs-"]>.w').forEach(e=>{if(e.getBoundingClientRect().top>innerHeight){e.classList.add("rv");o.observe(e)}})}

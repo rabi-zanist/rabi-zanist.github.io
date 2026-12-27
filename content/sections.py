@@ -8,7 +8,8 @@ rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, e
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S); KEY = re.compile(r"[a-z0-9][a-z0-9-]{0,40}"); UL = '<ul class="l grid">'; SITE = "https://rabi-site.example/"
 NOAI = {"siyaset", "barudoxiroj"}   # political: the question box does not read them unless this is changed in /admin/
 LOCK = ["fizya", "siyaset"]   # new posts fall back to the first; the second has its own text search
-NEWS = {"zanistiroj": ("زانستی ڕۆژ", "هەواڵ و بابەتی زانستیی ڕۆژ"), "barudoxiroj": ("بارودۆخی ڕۆژ", "بابەت لەسەر بارودۆخی ڕۆژ")}
+NEWS = {"zanistiroj": ("زانستی ڕۆژ", "هەواڵ و بابەتی زانستیی ڕۆژ"), "barudoxiroj": ("بارودۆخی ڕۆژ", "بابەت لەسەر بارودۆخی ڕۆژ"),
+        "zanayroj": ("زانای ڕۆژ", "ژیان و کاری زانایان")}   # the last one is the small corner on the big picture (top.py)
 CATS = []; HOME = []; NAV = []; PAGES = []; CFG = {}
 aid = lambda li: (m := re.search(r'href="(?:\.\./)?a/([\w-]+)\.html"', li)) and m[1]
 def when(li): m = re.search(r"(\d\d)/(\d\d)/(\d{4})", li); return m[3] + m[2] + m[1] if m else ""
@@ -101,7 +102,8 @@ def before(W, C, posts):
         u = f"<url><loc>{SITE}c/{k}.html</loc></url>"
         if u not in s: s = s.replace("</urlset>", u + "</urlset>")
     wr(m, s); print("sections:", len(CATS), "| removed", len(CFG["gone"]), "| articles moved", len(mv), "renamed", len(ch) - len(mv))
-IDS = [("news", 'class="news"'), ("tm", 'id="tm"'), ("secs", 'class="secg"'), ("mos", 'id="mos"'), ("mgs", 'class="mgs"'), ("bs", 'class="bs"'), ("sip", 'class="sipb"')]
+# the order of the front page while none is set in the admin: new posts, ways into the archive, then books and the rest
+IDS = [("news", 'class="news"'), ("secs", 'class="secg"'), ("tm", 'id="tm"'), ("bs", 'class="bs"'), ("mgs", 'class="mgs"'), ("mos", 'id="mos"'), ("sip", 'class="sipb"')]
 def after(W):
     rows = {c["k"]: [x for x in LI.findall(rd(W / f'c/{c["k"]}.html')) if aid(x)] for c in CATS}
     f = W / "index.html"; s = rd(f); g = ""

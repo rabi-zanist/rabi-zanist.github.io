@@ -1,7 +1,8 @@
-"""The newspaper part at the top of the front page: the first category that has "slides" on in /admin/ is the big story, the others go in the side column. apply.py fills NEW and calls after() at every publish."""
+"""The big moving picture at the top of the front page: the newest posts of the categories that have "slides" on in /admin/, with their titles under it. The category SCI is the small corner. apply.py fills NEW and calls after() at every publish."""
 import re, html
 NEW = {}   # address: (name, description)
-OLD = 3   # earlier posts listed with the newest one
+MAX = 4   # posts on the big picture
+SCI = "zanayroj"
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t, quote=True)
 
@@ -12,27 +13,35 @@ def items(W, k):
         if a: o.append([a[1], html.unescape(t[1]) if t else "", re.sub(r"^\.\./", "", html.unescape(p[1])) if p else "", d[0] if d else ""])
     return o
 
-def pic(x, lazy=True): return f'<img src="{E(x[2])}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"{" loading=lazy" if lazy else ""}>' if x[2] else ""
+def pic(x, more=""): return f'<img src="{E(x[2])}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"{more}>' if x[2] else ""
+day = lambda x: "".join(reversed(x[3].split("/")))
 
-def part(W, k, name, lead):
-    A = items(W, k); L = A[1:1 + OLD]; h = f'<h2><a href="c/{k}.html">{E(name)}</a></h2>'
-    if not A: return f'<section class="{"nl" if lead else "nq"}" aria-label="{E(name)}">{h}<p class="emp">یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p></section>'
-    x = A[0]; p = f'<a class="np" href="{x[0]}" tabindex="-1" aria-hidden="true">{pic(x, False)}</a>' if x[2] else ""
-    t = f'<h3><a href="{x[0]}">{E(x[1])}</a></h3><small>{E(x[3])}</small>'
-    old = f'<ul class="o{len(L)}">' + "".join(f'<li><a href="{y[0]}">{pic(y) if lead else ""}<div><h4>{E(y[1])}</h4><small>{E(y[3])}</small></div></a></li>' for y in L) + "</ul>" if L else ""
-    more = f'<a class="na" href="c/{k}.html">هەموویان</a>' if len(A) > 1 + OLD else ""
-    return f'<section class="{"nl" if lead else "nq"}" aria-label="{E(name)}">{p + h if lead else h + p}{t}{old}{more}</section>'
+def choose(W):   # the newest post of every category, then the newest of the rest
+    L = [(k, n, x) for k in NEW if k != SCI for n, x in enumerate(items(W, k)[:MAX])]
+    L = sorted(L, key=lambda q: (q[1] > 0, -int(day(q[2]) or 0)))[:MAX]
+    return sorted(L, key=lambda q: -int(day(q[2]) or 0))
+
+def corner(W):
+    if SCI not in NEW: return ""
+    t = E(NEW[SCI][0]); x = (items(W, SCI) or [None])[0]
+    atom = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/></svg>'
+    if not x: return f'<a class="sci" href="c/{SCI}.html"><span class="ring">{atom}</span><span><b>{t}</b><strong>یەکەم زانا بەم زووانە لێرە دادەنرێت.</strong></span></a>'
+    return f'<a class="sci" href="{x[0]}"><span class="ring">{atom}{pic(x)}</span><span><b>{t}</b><strong>{E(x[1])}</strong><small>{E(x[3])}</small></span></a>'
 
 def after(W):
-    P = [part(W, k, t, n == 0) for n, (k, (t, d)) in enumerate(NEW.items())]
-    box = "".join(P[:1]) + (f'<div class="nc">{"".join(P[1:])}</div>' if P[1:] else "")
+    L = choose(W); nm = lambda k: E(NEW[k][0]); on = lambda n: " on" if n == 0 else ""
+    S = "".join(f'<div class="sd{on(n)}">{pic(x)}<div class="cap"><a class="ct" href="c/{k}.html">{nm(k)}</a><h2><a href="{x[0]}">{E(x[1])}</a></h2></div></div>' for n, (k, _, x) in enumerate(L))
+    T = "".join(f'<a class="hl{on(n)}" href="{x[0]}"><i></i><em>{nm(k)}</em><b>{E(x[1])}</b><small>{E(x[3])}</small></a>' for n, (k, _, x) in enumerate(L))
+    P = '<button class="ps" type="button" aria-label="ڕایبگرە"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="pa" d="M6 5h4v14H6zM14 5h4v14h-4z"/><path class="pb" d="M7 5v14l12-7z"/></svg></button>'
+    if L: box = f'<section class="rot" style="--n:{len(L)}" aria-label="نوێترین بابەتەکان">{S}' + (f'<div class="hls">{T}</div>{P}' if len(L) > 1 else "") + "</section>"
+    else: box = '<section class="rot none"><p>یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p></section>'
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
-    if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news"><div class="w{"" if P[1:] else " one"}">{box}</div></div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?4"></head>', 1)
+    if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news">{box}{corner(W)}</div>' + s[a:]
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?5"></head>', 1).replace("</body>", '<script src="top.js?3" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
-    wr(W / "top.css", rd(here / "top.css"))
+    for n in ("top.css", "top.js"): wr(W / n, rd(here / n))
     for g in (W / "a").glob("*.html"):   # the first post of a section has nothing to list under it yet
         s = rd(g); n = re.sub(r'(<div class="rel">)<h2>[^<]*</h2><ul class="l grid"></ul>', r"\1", s)
         if n != s: wr(g, n.replace('<div class="rel"></div>', ""))

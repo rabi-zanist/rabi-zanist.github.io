@@ -116,7 +116,7 @@
   // the button beside the search boxes: the words typed there go to the question box
   ['sbox', 'sf'].forEach(function (id) {
     var f = document.getElementById(id), i = f && f.querySelector('input'); if (!i) return;
-    var b = el('button', 'askb', 'ژیری دەستکرد'); b.type = 'button'; b.title = 'پرسیارەکەت بنووسە و لێرە بدە: لە بابەتەکانی ماڵپەڕەکەوە وەڵامت دەداتەوە';
+    var b = el('button', 'askb', 'ژیریی دەستکرد'); b.type = 'button'; b.title = 'پرسیارەکەت بنووسە و لێرە بدە: لە بابەتەکانی ماڵپەڕەکەوە وەڵامت دەداتەوە';
     b.onclick = function () { var t = i.value; if (id === 'sbox') f.hidden = true; open(true); if (t.trim().length > 1) { send(t); i.value = ''; } }; f.appendChild(b);
   });
   // ---- a short summary of the article, on request

@@ -120,6 +120,16 @@ for g in pages:
         except Exception: print("page left out:", g.get("path")); traceback.print_exc()
 top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W)
 sections.after(W)
+# where a text comes from stands at its end, a web address as a short link
+def source(t):
+    t = html.unescape(t).strip(); return re.sub(r"https?://[^\s<>«»]+", lambda m: f'<a href="{E(m[0])}" dir="ltr" rel="noopener">{E(re.sub(r"^https?://(www[.])?", "", m[0]).split("/")[0])}</a>', E(t).replace("&amp;", "&") if "://" in t else E(t))
+for f in (W / "a").glob("*.html"):
+    s = rd(f); m = re.search(r'(<article><h1>.*?</h1><div class="m">)([^<]*)(</div>)', s, re.S)
+    if not m: continue
+    L = m[2].split(" · "); src = next((x for x in L if x.startswith("سەرچاوە:")), None)
+    if src and '<div class="rel">' in s or src and "</article>" in s:
+        j = s.index('<div class="rel">') if '<div class="rel">' in s else s.index("</article>"); s = s[:j] + f'<p class="srcn">سەرچاوە: {source(src[len("سەرچاوە:"):])}</p>' + s[j:]
+        wr(f, s[:m.start(2)] + " · ".join(x for x in L if x is not src) + s[m.end(2):])
 # voices made on GitHub (content/voice.py): their player goes under the title
 VX = C.parent / "voice/index.json"
 for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():

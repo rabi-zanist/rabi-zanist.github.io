@@ -1,6 +1,7 @@
 """Puts what was written in /admin/ into the finished site. Runs on GitHub at every publish: python3 content/apply.py site
 content/posts/<id>.json  a new post, or a changed copy of an old article with the same id ({"id":..,"trash":true} takes it off the site)
 content/pages/<name>.json  {"path":"about.html","main":"..."} the changed inside of a fixed page
+content/sections.json  the categories and the order of the front page (sections.py)
 content/img/*  uploaded pictures, served from /up/"""
 import json, re, sys, pathlib, shutil, html, traceback
 C = pathlib.Path(__file__).resolve().parent; W = pathlib.Path(sys.argv[1]); E = lambda t: html.escape(t or "", quote=True)
@@ -12,8 +13,8 @@ def load(d):
         try: o.append(json.loads(rd(f)))
         except Exception: print("skipped, not readable:", f.name)
     return o
-import top; top.before(W)   # زانستی ڕۆژ and بارودۆخی ڕۆژ
 posts = [p for p in load("posts") if re.fullmatch(r"[\w-]{1,60}", p.get("id", ""))]; pages = load("pages")
+import sections, top; sections.before(W, C, posts)   # the categories, set in /admin/
 if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)
     for f in (C / "img").iterdir():
@@ -27,6 +28,7 @@ for f in sorted((W / "c").glob("*.html")):
     for li in LI.findall(s):
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li)
         if m: where[m[1]] = f.stem
+SEC = {c["k"]: SEC[c["k"]] for c in sections.CATS}
 own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html")))
 show = lambda d: "/".join(reversed(d.split("-"))) if re.fullmatch(r"\d{4}-\d\d-\d\d", d or "") else (d or "")
 def when(li):
@@ -35,7 +37,7 @@ def pic(p, r): i = p.get("img") or ""; return i if re.match("https?:", i) else r
 def row(p, r):
     i = pic(p, r); y = (p.get("date") or "")[:4]
     c = f'<img src="{E(i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' if i else f'<div class="yr">{y}</div>'
-    return f'<li class="k" data-s="{E(p["sec"])}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(x for x in (show(p.get("date")), SEC[p["sec"]]) if x)}</div></li>'
+    return f'<li class="k" data-s="{E(p["sec"])}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(E(x) for x in (show(p.get("date")), SEC[p["sec"]]) if x)}</div></li>'
 def grid(s, ul, items):   # put the items into the page's list, newest first
     i = s.index(ul) + len(ul); j = s.index("</ul>", i); L = LI.findall(s[i:j])
     for p, r in items:
@@ -72,7 +74,7 @@ for p in posts:
         a, b = s.index("<article>"), s.index('<div class="rel">'); s = s[:a] + art + s[b:]
         if not old:   # a new page is made from an old one: its related list and address change
             L = [x for x in LI.findall(rd(W / f'c/{p["sec"]}.html'))][:4]; a = s.index('<div class="rel">'); u = s.index("</ul>", a)
-            s = s[:a] + f'<div class="rel"><h2>بابەتی تر لە {SEC[p["sec"]]}</h2><ul class="l grid">' + "".join(L) + s[u:]
+            s = s[:a] + f'<div class="rel"><h2>بابەتی تر لە {E(SEC[p["sec"]])}</h2><ul class="l grid">' + "".join(L) + s[u:]
         s = re.sub(r"<title>.*?</title>", lambda m: f"<title>{ti} | حوسێن ڕابی</title>", s, count=1, flags=re.S)
         for k, v in (("description", de), ("og:title", ti), ("og:description", de), ("og:url", MARK + f"a/{pid}.html"), ("og:image", E(abs_)), ("og:image:alt", ti), ("twitter:image", E(abs_)), ("og:image:width", str(cw)), ("og:image:height", str(ch))):
             if v: s = re.sub(rf'(<meta (?:name|property)="{k}" content=")[^"]*', lambda m: m[1] + v, s, count=1)
@@ -121,7 +123,7 @@ for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():
         s = rd(f); b = f'<div class="vo" data-s="{x["s"]}"><audio controls preload="none" src="../v/{i}.mp3?{x["h"]}"></audio><small>دەنگی دەستکرد: <span dir="ltr">Vekol TTS, Revge, CC BY-NC 4.0</span></small></div><script src="../vo.js" defer></script>'
         n = re.sub(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', lambda _: b, s, count=1, flags=re.S) if '<div class="vo"' in s else re.sub(r'(<article><h1>.*?</h1><div class="m">.*?</div>)', lambda m: m[1] + b, s, count=1, flags=re.S)
         if n != s: wr(f, n)
-top.after(W)
+top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W); sections.after(W)
 # the list the admin page shows
 own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
 for k in SEC:
@@ -129,5 +131,5 @@ for k in SEC:
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
         if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
 O.sort(key=lambda x: x["d"], reverse=True); (W / "admin").mkdir(exist_ok=True)
-wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
+wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED]), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

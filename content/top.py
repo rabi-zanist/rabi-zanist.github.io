@@ -1,23 +1,9 @@
-"""The two news sections at the top of the front page. apply.py calls before() and after() at every publish.
-A post belongs to a section when it is chosen under "category" in /admin/."""
+"""The slideshows at the top of the front page: one for each category that has "slides" on in /admin/. apply.py fills NEW and calls after() at every publish."""
 import re, html
-NEW = {"zanistiroj": ("زانستی ڕۆژ", "هەواڵ و بابەتی زانستیی ڕۆژ"), "barudoxiroj": ("بارودۆخی ڕۆژ", "بابەت لەسەر بارودۆخی ڕۆژ")}
+NEW = {}   # address: (name, description)
 MAX = 6   # newest posts shown as slides
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t, quote=True)
-
-def before(W):   # the two section pages, made from the physics page with an empty list
-    s = rd(W / "c/fizya.html"); i = s.index('<ul class="l grid">') + len('<ul class="l grid">'); s = s[:i] + s[s.index("</ul>", i):]
-    for k, (t, d) in NEW.items():
-        f = W / f"c/{k}.html"
-        if f.exists(): continue
-        x = s.replace("<title>فیزیا |", f"<title>{t} |").replace("<h1>فیزیا</h1>", f"<h1>{t}</h1>").replace('content="فیزیا"', f'content="{t}"').replace("فیزیا لە ئەرشیفی لڤینی زانستی", d)
-        wr(f, x.replace("c/fizya.html", f"c/{k}.html").replace("og/c-fizya.jpg", "og/index.jpg"))
-    m = W / "sitemap.xml"; s = rd(m)
-    for k in NEW:
-        u = f"<url><loc>https://rabi-site.example/c/{k}.html</loc></url>"
-        if u not in s: s = s.replace("</urlset>", u + "</urlset>")
-    wr(m, s)
 
 def items(W, k):
     o = []
@@ -35,11 +21,11 @@ def after(W):
     for k, (t, d) in NEW.items():
         L = items(W, k)[:MAX]
         body = f'<ul>{"".join(slide(x, n) for n, x in enumerate(L))}</ul>' if L else '<p class="emp">یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p>'
-        box += f'<section class="nw" aria-label="{t}"><div class="nh"><h2><a href="c/{k}.html">{t}</a></h2><div class="nc"></div></div>{body}</section>'
+        box += f'<section class="nw" aria-label="{E(t)}"><div class="nh"><h2><a href="c/{k}.html">{E(t)}</a></h2><div class="nc"></div></div>{body}</section>'
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
-    a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news"><div class="w">{box}</div></div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?2"></head>', 1).replace("</body>", '<script src="top.js?2" defer></script></body>', 1)
+    if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news"><div class="w">{box}</div></div>' + s[a:]
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?3"></head>', 1).replace("</body>", '<script src="top.js?2" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
     for n in ("top.css", "top.js"): wr(W / n, rd(here / n))

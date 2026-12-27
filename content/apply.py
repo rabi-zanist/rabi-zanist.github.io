@@ -12,6 +12,7 @@ def load(d):
         try: o.append(json.loads(rd(f)))
         except Exception: print("skipped, not readable:", f.name)
     return o
+import top; top.before(W)   # زانستی ڕۆژ and بارودۆخی ڕۆژ
 posts = [p for p in load("posts") if re.fullmatch(r"[\w-]{1,60}", p.get("id", ""))]; pages = load("pages")
 if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)
@@ -120,6 +121,7 @@ for i, x in (json.loads(rd(VX)) if VX.exists() else {}).items():
         s = rd(f); b = f'<div class="vo" data-s="{x["s"]}"><audio controls preload="none" src="../v/{i}.mp3?{x["h"]}"></audio><small>دەنگی دەستکرد: <span dir="ltr">Vekol TTS, Revge, CC BY-NC 4.0</span></small></div><script src="../vo.js" defer></script>'
         n = re.sub(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', lambda _: b, s, count=1, flags=re.S) if '<div class="vo"' in s else re.sub(r'(<article><h1>.*?</h1><div class="m">.*?</div>)', lambda m: m[1] + b, s, count=1, flags=re.S)
         if n != s: wr(f, n)
+top.after(W)
 # the list the admin page shows
 own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
 for k in SEC:

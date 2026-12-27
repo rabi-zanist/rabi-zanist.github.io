@@ -36,7 +36,7 @@ def build(W, posts, cats):
         s = rd(f)
         if "</nav>" not in s or "chat.js" in s: continue
         r = "../" * (len(d) - 1); s = re.sub(r'(<footer>.*?)<a href="[^"]*">سەرچاوەی وێنەکان</a>', lambda m: m[1] + f'<a href="{r}photos.html">سەرچاوەی وێنەکان</a> · <a href="{r}stats.html">{t}</a>', s, count=1, flags=re.S)
-        wr(f, s.replace("</body>", f'<script src="{r}chat.js?4" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
+        wr(f, s.replace("</body>", f'<script src="{r}chat.js?5" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
     v = format(zlib.crc32((W / "s.css").read_bytes()), "08x")   # a new address when the look changes, so nobody keeps an old copy
     for f in W.rglob("*.html"):
         s = rd(f); n = re.sub(r's\.css\?\w+"', f's.css?{v}"', s)

@@ -9,7 +9,7 @@
   var box = el('section', 'rc'); box.id = 'rc'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'پرسیاری زانستی');
   box.innerHTML = '<header><b>پرسیاری زانستی</b><button type="button" aria-label="داخستن">' + svg('M6 6l12 12M18 6 6 18', 22) + '</button></header>' +
     '<div class="rc-log" aria-live="polite"></div><form><input name="q" maxlength="400" autocomplete="off" placeholder="پرسیارێکی زانستی بنووسە..." aria-label="پرسیارەکەت"><button aria-label="ناردن">' + svg('M20 12H5M11 5l-7 7 7 7', 22) + '</button></form>' +
-    '<p class="rc-note">وەڵامەکان ژیریی دەستکرد دەیاننووسێت، نەک حوسێن ڕابی، و لەوانەیە هەڵەیان تێدا بێت. زانیاریی کەسی مەنووسە.</p>';
+    '<p class="rc-note">وەڵامەکان ژیریی دەستکرد دەیاننووسێت، و لەوانەیە هەڵەیان تێدا بێت. زانیاریی کەسی مەنووسە.</p>';
   document.body.appendChild(btn); document.body.appendChild(box);
   var log = box.querySelector('.rc-log'), form = box.querySelector('form'), inp = form.q, prev = '', busy = false, idx = null;
 

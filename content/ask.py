@@ -1,6 +1,6 @@
 """What the question box reads: the science articles cut into passages. ask.json is searched in the reader's browser, ask/<id>.json is read by the helper on Cloudflare.
 Categories with "ai" off in /admin/ are left out. Without the helper's address (API in this file) nothing is added to the site."""
-import json, re, html, pathlib
+import zlib, json, re, html, pathlib
 API = "https://rabi-chat.hossien-hossieni.workers.dev/"; SHOW = True   # False: everything is there but visitors don't see the button yet
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); C = pathlib.Path(__file__).resolve().parent
 def text(s):
@@ -37,4 +37,8 @@ def build(W, posts, cats):
         if "</nav>" not in s or "chat.js" in s: continue
         r = "../" * (len(d) - 1); s = re.sub(r'(<footer>.*?)<a href="[^"]*">سەرچاوەی وێنەکان</a>', lambda m: m[1] + f'<a href="{r}photos.html">سەرچاوەی وێنەکان</a> · <a href="{r}stats.html">{t}</a>', s, count=1, flags=re.S)
         wr(f, s.replace("</body>", f'<script src="{r}chat.js?2" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
+    v = format(zlib.crc32((W / "s.css").read_bytes()), "08x")   # a new address when the look changes, so nobody keeps an old copy
+    for f in W.rglob("*.html"):
+        s = rd(f); n = re.sub(r's\.css\?\w+"', f's.css?{v}"', s)
+        if n != s: wr(f, n)
     print("question box:", len(A), "articles,", sum(len(a[2]) for a in A), "passages")

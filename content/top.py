@@ -1,6 +1,6 @@
 """The two news sections at the top of the front page. apply.py calls before() and after() at every publish.
 A post belongs to a section when it is chosen under "category" in /admin/."""
-import re, json, html
+import re, html
 NEW = {"zanistiroj": ("زانستی ڕۆژ", "هەواڵ و بابەتی زانستیی ڕۆژ"), "barudoxiroj": ("بارودۆخی ڕۆژ", "بابەت لەسەر بارودۆخی ڕۆژ")}
 MAX = 6   # newest posts shown as slides
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
@@ -33,17 +33,13 @@ def slide(x, n):
 def after(W):
     box = ""
     for k, (t, d) in NEW.items():
-        L = items(W, k)[:MAX]; more = ""
-        if not L and k == "zanistiroj":   # until the first post: his own physics and cosmology articles, another few every day
-            own = set(re.findall(r'href="(a/[\w-]+\.html)"', rd(W / "own.html")))
-            pool = [[*x[:3], "لە ئەرشیفەوە · " + x[3][-4:]] for s in ("fizya", "gerdunnasi") for x in items(W, s) if x[0] in own and x[2]]
-            L = pool[:4]; more = '<script type="application/json">' + json.dumps(pool, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+        L = items(W, k)[:MAX]
         body = f'<ul>{"".join(slide(x, n) for n, x in enumerate(L))}</ul>' if L else '<p class="emp">یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p>'
-        box += f'<section class="nw" aria-label="{t}"><div class="nh"><h2><a href="c/{k}.html">{t}</a></h2><div class="nc"></div></div>{body}{more}</section>'
+        box += f'<section class="nw" aria-label="{t}"><div class="nh"><h2><a href="c/{k}.html">{t}</a></h2><div class="nc"></div></div>{body}</section>'
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
     a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news"><div class="w">{box}</div></div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?1"></head>', 1).replace("</body>", '<script src="top.js?1" defer></script></body>', 1)
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?2"></head>', 1).replace("</body>", '<script src="top.js?2" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
     for n in ("top.css", "top.js"): wr(W / n, rd(here / n))

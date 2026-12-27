@@ -1,10 +1,7 @@
 // the two news slideshows at the top of the front page
-(()=>{const still=matchMedia("(prefers-reduced-motion:reduce)").matches,esc=t=>String(t).replace(/[<&"]/g,c=>({"<":"&lt;","&":"&amp;",'"':"&quot;"}[c]));
+(()=>{const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const svg=d=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 document.querySelectorAll(".nw").forEach((box,nth)=>{const ul=box.querySelector("ul");if(!ul)return;
-const j=box.querySelector("script");   // from the archive: another four every day, the same for everybody
-if(j){const P=JSON.parse(j.textContent),d=new Date,day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5),n=Math.min(4,P.length);
-ul.innerHTML=Array.from({length:n},(_,i)=>P[(day*n+i)%P.length]).map((x,i)=>`<li${i?"":' class="on"'}><a href="${esc(x[0])}"><img src="${esc(x[2])}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"><div><h3>${esc(x[1])}</h3><small>${esc(x[3])}</small></div></a></li>`).join("")}
 const S=[...ul.children],N=S.length;if(N<2)return;let i=0,stop=still,over=false,t=0;const c=box.querySelector(".nc");
 const btn=(d,l,f)=>{const b=document.createElement("button");b.type="button";b.innerHTML=svg(d);b.setAttribute("aria-label",l);b.onclick=f;c.append(b);return b};
 const go=n=>{S[i].className="";i=(n+N)%N;S[i].className="on";num.textContent=(i+1)+" / "+N;t=performance.now()};

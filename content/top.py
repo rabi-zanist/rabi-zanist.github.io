@@ -41,7 +41,7 @@ def after(W):
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
     if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news{"" if side else " one"}">{box}{f'<div class="side">{side}</div>' if side else ""}</div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?7"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?8"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
     for n in ("top.css", "top.js"): wr(W / n, rd(here / n))

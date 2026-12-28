@@ -1,7 +1,7 @@
 // under every article: buttons to share it, and the readers' comments
 (function () {
   if (window.top !== window) return;
-  var API = '__API__', m = location.pathname.match(/\/a\/([\w-]+)\.html$/), art = document.querySelector('main article');
+  var API = '__API__', m = location.pathname.match(/\/[aw]\/([\w-]+)\.html$/), art = document.querySelector('main article');
   if (!m || !art) return;
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   var rel = art.querySelector(':scope > .rel'), put = function (e) { art.insertBefore(e, rel); };

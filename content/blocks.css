@@ -13,3 +13,4 @@ section.b-p-s{padding:20px 0}section.b-p-l{padding:96px 0}.b-p-l h2{font-size:cl
 @media(max-width:700px){.b-2,.b-2.r1,.b-2.r2,.b-3{grid-template-columns:1fr}figure.fl{float:none;margin:18px 0;width:auto!important}section.b-p-l{padding:56px 0}}
 .srcn{margin:28px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--soft);font-size:.98rem;clear:both;overflow-wrap:anywhere}.dk .srcn a{color:var(--lk)}
 .srcn span{display:block}
+.wbk{display:flex;flex-wrap:wrap;gap:6px 26px;margin:14px 0 0}

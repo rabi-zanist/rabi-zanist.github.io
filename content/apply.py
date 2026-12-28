@@ -124,6 +124,8 @@ for g in pages:
     elif not g.get("trash"):
         try: sections.page(W, TPL, g)
         except Exception: print("page left out:", g.get("path")); traceback.print_exc()
+try: import watch; watch.build(W, TPL, MARK)
+except Exception: print("interview pages left out"); traceback.print_exc()
 top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W)
 for f in W.rglob("*.html"):   # the category filter over a list knows posts that are in several
     s = rd(f)

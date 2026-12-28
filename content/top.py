@@ -2,7 +2,7 @@
 import re, html
 NEW = {}   # address: (name, description)
 MAX = 4   # posts on the big picture
-SIDE = ["barudoxiroj", "zanayroj", "ayin"]; SMALL = 3   # posts in a small one
+SIDE = ["zanayroj", "ayin", "barudoxiroj"]; SMALL = 3   # posts in a small one
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t, quote=True)
 

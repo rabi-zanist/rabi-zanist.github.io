@@ -2,6 +2,7 @@
 Categories with "ai" off in /admin/ are left out. Without the helper's address (API in this file) nothing is added to the site."""
 import zlib, json, re, html, pathlib
 API = "https://rabi-chat.hossien-hossieni.workers.dev/"; SHOW = True   # False: everything is there but visitors don't see the button yet
+FOLLOW = " ".join(f'<a href="{u}" rel="me noopener">{t}</a>' for t, u in (("فەیسبووک", "https://www.facebook.com/hhossieni"), ("پەڕەی فەیسبووک", "https://www.facebook.com/hhossieni2"), ("ئینستاگرام", "https://www.instagram.com/rabihossien/"), ("یوتیوب", "https://www.youtube.com/@hossieni2007"), ("ResearchGate", "https://www.researchgate.net/profile/Hossien-Hossieni"), ("Google Scholar", "https://scholar.google.com/citations?user=h0qgkK0AAAAJ")))
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); C = pathlib.Path(__file__).resolve().parent
 def text(s):
     i = s.find('<div class="t">'); e = min([x for x in (s.find('<p class="srcn">', i), s.find('<div class="rel">', i), s.find("</article>", i)) if x > 0] or [len(s)])
@@ -42,7 +43,8 @@ def build(W, posts, cats):
     wr(W / "ask.json", json.dumps(A, ensure_ascii=False, separators=(",", ":"))); wr(W / "chat.js", rd(C / "chat.js").replace("__API__", API)); j = W / "s.css"; s = rd(j)
     r = W / "robots.txt"; t = rd(r)
     if "/ask/" not in t: wr(r, t.replace("Allow: /\n", "Allow: /\nDisallow: /ask/\n", 1))
-    if ".rc-btn" not in s: wr(j, s + rd(C / "chat.css"))
+    if ".rc-btn" not in s: wr(j, s + rd(C / "chat.css") + rd(C / "soc.css"))
+    wr(W / "soc.js", rd(C / "soc.js").replace("__API__", API))
     wr(W / "stats.js", rd(C / "stats.js").replace("__API__", API)); q = rd(W / "photos.html"); t = "ئاماری ماڵپەڕ"; de = "ژمارەی سەردانیکەران، نەخشەی وڵاتەکان و بابەتە زۆر خوێنراوەکان"
     q = re.sub(r"<main\b.*?</main>", lambda _: f'<main class="w pg">{rd(C / "stats.html")}</main>', q, count=1, flags=re.S); q = re.sub(r"<title>.*?</title>", f"<title>{t} | حوسێن ڕابی</title>", q, count=1).replace("photos.html", "stats.html")
     for k, v in (("description", de), ("og:title", t), ("og:description", de), ("og:image:alt", t)): q = re.sub(rf'(<meta (?:name|property)="{k}" content=")[^"]*', lambda m: m[1] + v, q, count=1)
@@ -52,8 +54,8 @@ def build(W, posts, cats):
         if d[0] in ("m", "admin"): continue
         s = rd(f)
         if "</nav>" not in s or "chat.js" in s: continue
-        r = "../" * (len(d) - 1); s = re.sub(r'(<footer>.*?)<a href="[^"]*">سەرچاوەی وێنەکان</a>', lambda m: m[1] + f'<a href="{r}photos.html">سەرچاوەی وێنەکان</a> · <a href="{r}stats.html">{t}</a>', s, count=1, flags=re.S)
-        wr(f, s.replace("</body>", f'<script src="{r}chat.js?7" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script></body>', 1))
+        r = "../" * (len(d) - 1); s = re.sub(r'(<footer>.*?)<a href="[^"]*">سەرچاوەی وێنەکان</a>', lambda m: m[1] + f'<a href="{r}photos.html">سەرچاوەی وێنەکان</a> · <a href="{r}stats.html">{t}</a>', s, count=1, flags=re.S).replace("</div></footer>", f'<p class="ffl">{FOLLOW}</p></div></footer>', 1)
+        wr(f, s.replace("</body>", f'<script src="{r}chat.js?7" defer{" data-read=1" if d[0] == "a" and f.stem in red else ""}></script><script src="{r}stats.js?1" defer></script>{f'<script src="{r}soc.js?1" defer></script>' if d[0] == "a" else ""}</body>', 1))
     v = format(zlib.crc32((W / "s.css").read_bytes()), "08x")   # a new address when the look changes, so nobody keeps an old copy
     for f in W.rglob("*.html"):
         s = rd(f); n = re.sub(r's\.css\?\w+"', f's.css?{v}"', s)

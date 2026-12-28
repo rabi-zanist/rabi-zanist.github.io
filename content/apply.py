@@ -14,6 +14,10 @@ def load(d):
         except Exception: print("skipped, not readable:", f.name)
     return o
 posts = [p for p in load("posts") if re.fullmatch(r"[\w-]{1,60}", p.get("id", ""))]; pages = load("pages")
+# a YouTube address alone on its line becomes the video itself
+YT = re.compile(r'<p[^>]*>(?:\s|&nbsp;|<br\s*/?>)*(?:<a\b[^>]*>)?\s*https?://(?:www\.|m\.)?(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^\s<"]*?(?:&amp;|&))?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])[^\s<]*\s*(?:</a>)?(?:\s|&nbsp;|<br\s*/?>)*</p>')
+for p in posts:
+    if p.get("html"): p["html"] = YT.sub(r'<div class="b-vid"><iframe src="https://www.youtube-nocookie.com/embed/\1" title="YouTube" loading="lazy" allowfullscreen></iframe></div>', p["html"])
 import sections, top; sections.before(W, C, posts)   # the categories, set in /admin/
 if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)

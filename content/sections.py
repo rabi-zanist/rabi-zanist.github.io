@@ -56,9 +56,11 @@ def before(W, C, posts):
         if new or c["name"] != P[c["k"]]["name"] or c["desc"] != P[c["k"]]["desc"]: name(W, c["k"], c["name"], c["desc"])
     N = {c["k"]: c["name"] for c in CATS}
     for p in posts:
+        more = [last(k) for k in p.get("secs") or [] if k != p.get("sec")]
         m = CFG["move"].get(p["id"])
         if m and m.get("at", 0) > (p.get("at") or 0): p["sec"] = m.get("s")
         if p.get("sec"): p["sec"] = last(p["sec"])
+        p["secs"] = more
     # where each article was and where it is now
     row = {}; was = {}; now = {}
     for k in P:
@@ -172,7 +174,7 @@ def after(W):
         me = f.relative_to(W).as_posix(); r = "" if f.parent == W else "../"
         t = s[:n.start(1)] + "".join(f'<a href="{E(x["h"] if x["h"].startswith("http") else r + x["h"])}"{" class=on" if x["h"] == me else ""}>{E(x["name"])}</a>' for x in NAV if not x["off"]) + s[n.end(1):]
         if (o := opts.search(t)):
-            have = set(re.findall(r'data-s="([\w-]+)"', t)); t = t[:o.end(1)] + "".join(f'<option value="{c["k"]}">{E(c["name"])}</option>' for c in CATS if c["k"] in have) + t[o.start(2):]
+            have = set(" ".join(re.findall(r'data-s="([\w -]+)"', t)).split()); t = t[:o.end(1)] + "".join(f'<option value="{c["k"]}">{E(c["name"])}</option>' for c in CATS if c["k"] in have) + t[o.start(2):]
         if look: t = t.replace('localStorage.rs||"{}"', f"localStorage.rs||'{look}'", 1).replace("catch(e){rs({})}", f"catch(e){{rs({look})}}", 1)
         if t != s: wr(f, t)
     if look: j = W / "t.js"; wr(j, rd(j).replace('localStorage.rs||"{}"', f"localStorage.rs||'{look}'"))

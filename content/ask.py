@@ -20,7 +20,8 @@ def site(W, posts, cats):   # what the site itself holds, read from its own page
     main = lambda f: re.search(r"<main\b.*?</main>", rd(W / f), re.S)[0]; tx = lambda s: " ".join(html.unescape(re.sub("<[^>]+>", " ", s)).split()); L = []
     def items(s): return [", ".join(x for x in [tx(re.search(r"<h3.*?</h3>", k, re.S)[0])] + [tx(m) for m in re.findall(r'<div class="m[^"]*">(.*?)</div>', k, re.S)] if x) for k in re.findall(r'<li class="k".*?</li>', s, re.S)]
     n = {}
-    for x in posts: n[x["s"]] = n.get(x["s"], 0) + 1
+    for x in posts:
+        for k in x.get("ss", [x["s"]]): n[k] = n.get(k, 0) + 1
     L.append(f"The site has {len(posts)} articles. By category: " + "; ".join(f'{c["name"]}: {n[c["k"]]}' for c in cats if n.get(c["k"])) + ".")
     h = re.split(r"<h2\b", main("books.html")); g = [(tx("<h2" + x.split("</h2>")[0]), items(x)) for x in h[1:]]; g = [x for x in g if x[1]]
     L.append(f"Books page «کتێبەکان»: {sum(len(x[1]) for x in g)} books in total. " + " ".join(f"{a} ({len(b)}): " + "; ".join(b) + "." for a, b in g))
@@ -35,7 +36,7 @@ def build(W, posts, cats):
     if not API: return
     ok = {c["k"] for c in cats if c.get("ai", True)}; A = []; (W / "ask").mkdir(exist_ok=True)
     for p in posts:
-        if p["s"] not in ok: continue
+        if not ok.issuperset(p.get("ss", [p["s"]])): continue   # one political category is enough to leave it out
         P = parts(text(rd(W / f'a/{p["id"]}.html')))
         if P: A.append([p["id"], p["t"], P]); wr(W / f'ask/{p["id"]}.json', json.dumps(dict(t=p["t"], p=P), ensure_ascii=False))
     try: site(W, posts, cats)

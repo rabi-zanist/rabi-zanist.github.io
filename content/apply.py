@@ -41,7 +41,8 @@ def pic(p, r): i = p.get("img") or ""; return i if re.match("https?:", i) else r
 def row(p, r):
     i = pic(p, r); y = (p.get("date") or "")[:4]
     c = f'<img src="{E(i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' if i else f'<div class="yr">{y}</div>'
-    return f'<li class="k" data-s="{E(p["sec"])}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(E(x) for x in (show(p.get("date")), SEC[p["sec"]]) if x)}</div></li>'
+    return f'<li class="k" data-s="{E(" ".join(p["secs"]))}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(E(x) for x in (show(p.get("date")), names(p)) if x)}</div></li>'
+names = lambda p: "، ".join(SEC[k] for k in p["secs"])   # a post can be in several categories, the first is the main one
 def grid(s, ul, items):   # put the items into the page's list, newest first
     i = s.index(ul) + len(ul); j = s.index("</ul>", i); L = LI.findall(s[i:j])
     for p, r in items:
@@ -67,13 +68,14 @@ for p in posts:
     if p.get("trash"): gone.add(p["id"]); continue
     try:
         if p.get("sec") not in SEC: p["sec"] = where.get(p["id"], "fizya")
+        p["secs"] = list(dict.fromkeys([p["sec"]] + [k for k in p.get("secs") or [] if k in SEC]))
         f = W / f'a/{p["id"]}.html'; old = f.exists(); s = rd(f) if old else TPL; pid = p["id"]; ti = E(p["title"]); tx = words(p.get("html")); de = E(tx[:155]); i = pic(p, "../")
         if old: OLDPIC[pid] = " ".join("/" + x.split("?")[0] for x in re.findall(r'<img src="(?:\.\./)?([^"]+)', s.split('<div class="t">')[0]))
         cd, cw, ch = card(p, old); abs_ = MARK + cd
         vo = re.search(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', s, re.S) if old else None
         if vo and words(s.split('<div class="t">')[1].split('<div class="rel">')[0]) != words((p.get("html") or "") + " " + (p.get("extra") or "")): REVOICE.append(pid)   # the text was changed: it is read again
         fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i else ""
-        meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"] if p.get("src") else "") if x)
+        meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"].strip().replace(" · ", "، ") if (p.get("src") or "").strip() else "") if x)
         art = f'<article><h1>{ti}</h1><div class="m">{meta}</div>{vo[0] if vo else ""}{fig}<div class="t">{p.get("html") or ""}</div>{p.get("extra") or ""}'
         a, b = s.index("<article>"), s.index('<div class="rel">'); s = s[:a] + art + s[b:]
         if not old:   # a new page is made from an old one: its related list and address change
@@ -101,17 +103,17 @@ if touched:
             return re.sub(r"<h3>.*?</h3>", lambda _: f'<h3>{E(by[i]["title"])}</h3>', m[0], flags=re.S)
         t = LI.sub(fix, s)
         if n == "own.html": t = grid(t, '<ul class="l grid">', [(p, "") for p in live if p.get("own", p["id"] in own)])
-        elif n in lists: t = grid(t, '<ul class="l grid">', [(p, "../") for p in live if p["sec"] == f.stem])
+        elif n in lists: t = grid(t, '<ul class="l grid">', [(p, "../") for p in live if f.stem in p["secs"]])
         if t != s: wr(f, t)
     ix = W / "index.html"; s = rd(ix)   # numbers on the front page
     for k in SEC:
         c = len([x for x in LI.findall(rd(W / f"c/{k}.html")) if "/a/" in x]); s = re.sub(rf'(href="c/{k}\.html">(?:(?!</a>).)*?<span>)\d+', lambda m: m[1] + str(c), s, flags=re.S)
     wr(ix, s)
     j = W / "search.json"; F = [x for x in json.loads(rd(j)) if x["i"] not in touched]
-    F = [dict(i=p["id"], t=p["title"], h=f'a/{p["id"]}.html', m=" · ".join(x for x in (show(p.get("date")), SEC[p["sec"]], p.get("by")) if x)) for p in live] + F; wr(j, json.dumps(F, ensure_ascii=False, separators=(",", ":")))
-    for n, keep in (("search-text.json", lambda p: True), ("c/siyaset.json", lambda p: p["sec"] == "siyaset")):
+    F = [dict(i=p["id"], t=p["title"], h=f'a/{p["id"]}.html', m=" · ".join(x for x in (show(p.get("date")), names(p), p.get("by")) if x)) for p in live] + F; wr(j, json.dumps(F, ensure_ascii=False, separators=(",", ":")))
+    for n, keep in (("search-text.json", lambda p: True), ("c/siyaset.json", lambda p: "siyaset" in p["secs"])):
         j = W / n; X = {k: v for k, v in json.loads(rd(j)).items() if k not in touched}; X.update({p["id"]: p["_text"] for p in live if keep(p)}); wr(j, json.dumps(X, ensure_ascii=False, separators=(",", ":")))
-    j = W / "data.js"; D = json.loads(rd(j)[len("window.D="):]); D["o"] = [x for x in D.get("o", []) if x[0] not in touched]; D["a"] = [x for x in D["a"] if x[0] not in touched] + [[p["id"], p["title"], int(p["date"][:4]), SEC[p["sec"]], pic(p, "")] for p in live if p.get("img") and p.get("date") and p["sec"] != "siyaset"]; wr(j, "window.D=" + json.dumps(D, ensure_ascii=False, separators=(",", ":")))
+    j = W / "data.js"; D = json.loads(rd(j)[len("window.D="):]); D["o"] = [x for x in D.get("o", []) if x[0] not in touched]; D["a"] = [x for x in D["a"] if x[0] not in touched] + [[p["id"], p["title"], int(p["date"][:4]), SEC[p["sec"]], pic(p, "")] for p in live if p.get("img") and p.get("date") and "siyaset" not in p["secs"]]; wr(j, "window.D=" + json.dumps(D, ensure_ascii=False, separators=(",", ":")))
     j = W / "sitemap.xml"; s = rd(j)
     for i in touched: s = re.sub(rf"<url><loc>[^<]*/a/{i}\.html</loc></url>", "", s)
     wr(j, s.replace("</urlset>", "".join(f'<url><loc>{MARK}a/{p["id"]}.html</loc></url>' for p in live) + "</urlset>"))
@@ -123,16 +125,22 @@ for g in pages:
         try: sections.page(W, TPL, g)
         except Exception: print("page left out:", g.get("path")); traceback.print_exc()
 top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W)
+for f in W.rglob("*.html"):   # the category filter over a list knows posts that are in several
+    s = rd(f)
+    if "e.dataset.s==s.value" in s: wr(f, s.replace("e.dataset.s==s.value", 'e.dataset.s.split(" ").includes(s.value)'))
 sections.after(W)
 # where a text comes from stands at its end, a web address as a short link
 def source(t):
     t = html.unescape(t).strip(); return re.sub(r"https?://[^\s<>«»]+", lambda m: f'<a href="{E(m[0])}" dir="ltr" rel="noopener">{E(re.sub(r"^https?://(www[.])?", "", m[0]).split("/")[0])}</a>', E(t).replace("&amp;", "&") if "://" in t else E(t))
+def sources(t):   # one source to a line in /admin/
+    L = [x.strip() for x in t.splitlines() if x.strip()]
+    return f'<p class="srcn">سەرچاوە: {source(L[0])}</p>' if len(L) == 1 else '<p class="srcn">سەرچاوەکان:' + "".join(f"<span>{n}. {source(x)}</span>" for n, x in enumerate(L, 1)) + "</p>"
 for f in (W / "a").glob("*.html"):
     s = rd(f); m = re.search(r'(<article><h1>.*?</h1><div class="m">)([^<]*)(</div>)', s, re.S)
     if not m: continue
     L = m[2].split(" · "); src = next((x for x in L if x.startswith("سەرچاوە:")), None)
     if src and '<div class="rel">' in s or src and "</article>" in s:
-        j = s.index('<div class="rel">') if '<div class="rel">' in s else s.index("</article>"); s = s[:j] + f'<p class="srcn">سەرچاوە: {source(src[len("سەرچاوە:"):])}</p>' + s[j:]
+        j = s.index('<div class="rel">') if '<div class="rel">' in s else s.index("</article>"); s = s[:j] + sources(src[len("سەرچاوە:"):]) + s[j:]
         wr(f, s[:m.start(2)] + " · ".join(x for x in L if x is not src) + s[m.end(2):])
 # voices made on GitHub (content/voice.py): their player goes under the title
 VX = C.parent / "voice/index.json"
@@ -147,7 +155,8 @@ own = set(re.findall(r'href="a/([\w-]+)\.html"', rd(W / "own.html"))); O = []
 for k in SEC:
     for li in LI.findall(rd(W / f"c/{k}.html")):
         m = re.search(r'href="\.\./a/([\w-]+)\.html"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S)
-        if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own)))
+        if m and m[1] in by and by[m[1]]["sec"] != k: continue   # listed once, under its main category
+        if m: w = when(li); O.append(dict(id=m[1], t=html.unescape(t[1]) if t else "", d=f"{w[:4]}-{w[4:6]}-{w[6:]}" if w else "", s=k, o=int(m[1] in own), **({"ss": by[m[1]]["secs"]} if m[1] in by and len(by[m[1]]["secs"]) > 1 else {})))
 O.sort(key=lambda x: x["d"], reverse=True); import ask; ask.build(W, O, sections.CATS); (W / "admin").mkdir(exist_ok=True)
 wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, nav=sections.NAV, look=sections.CFG["look"], lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED] + sections.PAGES), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))

@@ -18,7 +18,8 @@ day = lambda x: "".join(reversed(x[3].split("/")))
 
 def choose(W):   # the newest post of every category, then the newest of the rest
     L = [(k, n, x) for k in NEW if k not in SIDE for n, x in enumerate(items(W, k)[:MAX])]
-    L = sorted(L, key=lambda q: (q[1] > 0, -int(day(q[2]) or 0)))[:MAX]
+    L = sorted(L, key=lambda q: (q[1] > 0, -int(day(q[2]) or 0))); seen = set()
+    L = [q for q in L if not (q[2][0] in seen or seen.add(q[2][0]))][:MAX]   # a post in two categories is shown once
     return sorted(L, key=lambda q: -int(day(q[2]) or 0))
 
 ATOM = '<svg class="atom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".9" aria-hidden="true"><circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>'

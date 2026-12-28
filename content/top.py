@@ -2,7 +2,7 @@
 import re, html
 NEW = {}   # address: (name, description)
 MAX = 4   # posts on the big picture
-SIDE = ["barudoxiroj", "zanayroj"]; SMALL = 3   # posts in a small one
+SIDE = ["barudoxiroj", "zanayroj", "ayin"]; SMALL = 3   # posts in a small one
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t, quote=True)
 
@@ -41,7 +41,7 @@ def after(W):
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
     if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news{"" if side else " one"}">{box}{f'<div class="side">{side}</div>' if side else ""}</div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?6"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?7"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
     for n in ("top.css", "top.js"): wr(W / n, rd(here / n))

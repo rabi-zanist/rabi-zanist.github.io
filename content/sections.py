@@ -41,7 +41,7 @@ def before(W, C, posts):
         if UL not in s: continue
         g = lambda r: html.unescape((re.search(r, s) or [0, ""])[1])
         t = re.search(rf'<li><a href="c/{f.stem}\.html"><img src="([^"]+)"', ix)
-        P[f.stem] = dict(k=f.stem, name=g(r"<h1>([^<]*)"), desc=g(r'<meta name="description" content="([^"]*)'), img=html.unescape(t[1]) if t else "", grid=bool(t), menu=f'href="c/{f.stem}.html"' in re.search(r"<nav>.*?</nav>", ix, re.S)[0], slides=False)
+        P[f.stem] = dict(k=f.stem, name=g(r"<h1>([^<]*)"), desc=g(r'<meta name="description" content="([^"]*)'), img=html.unescape(t[1]) if t else "", grid=bool(t), menu=f'href="c/{f.stem}.html"' in re.search(r"<nav>.*?</nav>", ix, re.S)[0], slides=f.stem == "ayin")
     old = {k: v["name"] for k, v in P.items()}
     pos = {k: i for i, k in enumerate(re.findall(r'<li><a href="c/([\w-]+)\.html"><img', ix))}
     base = [dict(k=k, name=t, desc=d, img="", grid=False, menu=False, slides=True) for k, (t, d) in NEWS.items() if k not in P] + sorted(P.values(), key=lambda c: pos.get(c["k"], 99))

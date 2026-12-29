@@ -37,8 +37,9 @@ class Cut(HTMLParser):   # self.T: the page as raw html (str) and numbers of pie
     def handle_data(s, d):
         if s.raw: s.T.append(E(d))
         else: s.b += d.replace("<", "‹").replace(">", "›").replace("\xa0", " ")
+STAR = lambda t: re.sub(r"(?<![\w*])\*(?=\S)([^*<>\"]{2,120}?)(?<=\S)\*(?![\w*])", r"<i>\1</i>", t)   # *title* written by the model
 def show(t, L):   # a translated piece back to html; only the marks that were sent may come back
-    t = html.escape(t, quote=False); t = re.sub(r"&lt;(/?(?:b|i|u|sub|sup)|br)\s*/?&gt;", r"<\1>", t)
+    t = html.escape(t, quote=False); t = re.sub(r"(?<![\w*])\*{1,2}(?=\S)([^*<>]{2,120}?)(?<=\S)\*{1,2}(?![\w*])", r"&lt;i&gt;\1&lt;/i&gt;", t); t = re.sub(r"&lt;(/?(?:b|i|u|sub|sup)|br)\s*/?&gt;", r"<\1>", t)
     for k in ("b", "i", "u", "sub", "sup"):
         if t.count(f"<{k}>") != t.count(f"</{k}>"): t = t.replace(f"<{k}>", "").replace(f"</{k}>", "")
     for n, h in enumerate(L, 1):
@@ -85,9 +86,9 @@ def build(W, posts, live):
         return re.sub(r'(<link rel="stylesheet" href=")(?:\.\./)*', lambda m: m[1] + up, s)
     MARK = re.search(r'<link rel="canonical" href="(https?://[^/]+/)', OK[0][1])[1]; L = []; ids = set()
     for p, s, m, e in OK:
-        i = p["id"]; ids.add(i); d = re.sub(r"\s+", " ", html.unescape(re.sub("<[^>]+>", " ", re.sub(r"<fig.*?</fig\w+>", "", e["html"], flags=re.S)))).strip()[:220]
+        i = p["id"]; ids.add(i); d = re.sub(r"\s+", " ", html.unescape(re.sub("<[^>]+>", " ", re.sub(r"<fig.*?</fig\w+>", "", STAR(e["html"]), flags=re.S)))).strip()[:220]
         note = f'<p class="ennote">{"Translated from Kurdish." if e.get("x") else "Automatic translation from Kurdish. It may contain mistakes."} <a href="../../a/{i}.html" lang="ckb">کوردی</a></p>'
-        main = f'<main class="w pg"><article><h1>{E(e["t"])}</h1><div class="m">{E(" · ".join(who(m) + [show_d(p["d"])] + tags(p)))}</div>{note}{deep(e["html"])}</article></main>'
+        main = f'<main class="w pg"><article><h1>{E(e["t"])}</h1><div class="m">{E(" · ".join(who(m) + [show_d(p["d"])] + tags(p)))}</div>{note}{deep(STAR(e["html"]))}</article></main>'
         wr(W / f"en/a/{i}.html", page(s, f"en/a/{i}.html", f'{e["t"]} | {NAME}', d, "", main, f"a/{i}.html", "../../"))
         g = pic(s); g = g if g.startswith("http") else re.sub(r"^\.\./", "../", g); L.append(f'<li class="k"><a href="a/{i}.html">' + (f'<img src="{E(g)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if g else "") + f'<h3>{E(e["t"])}</h3></a><div class="m">{E(" · ".join([show_d(p["d"])] + tags(p)))}</div></li>')
     main = f'<main class="w pg"><h1>{NAME}</h1><p id="about">{BIO}</p><h2 class="sub">Articles</h2><ul class="l grid">{"".join(L)}</ul></main>'

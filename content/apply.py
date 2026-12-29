@@ -162,3 +162,6 @@ for k in SEC:
 O.sort(key=lambda x: x["d"], reverse=True); import ask; ask.build(W, O, sections.CATS); (W / "admin").mkdir(exist_ok=True)
 wr(W / "admin/revoice.json", json.dumps(REVOICE)); wr(W / "admin/index.json", json.dumps(dict(secs=SEC, cats=sections.CATS, home=sections.HOME, nav=sections.NAV, look=sections.CFG["look"], lock=sections.LOCK, posts=O, pages=[dict(p=p, t=html.unescape(re.sub("<[^>]+>", "", (re.search(r"<h1>(.*?)</h1>", rd(W / p), re.S) or [0, p])[1]))) for p in ED] + sections.PAGES), ensure_ascii=False, separators=(",", ":")))
 print("admin: posts", len(live), "off", len(gone), "pages", len(pages), "| list", len(O))
+# the English side, content/en.py
+try: import en; en.build(W, O, live)
+except Exception: print("English left out"); traceback.print_exc()

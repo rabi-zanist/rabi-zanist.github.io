@@ -131,7 +131,7 @@ def run(minutes=25):
                 with urllib.request.urlopen(urllib.request.Request(u, json.dumps(b).encode() if b else None, H), timeout=170) as r: return json.load(r)
             except urllib.error.HTTPError as e:
                 t = e.read().decode("utf8", "ignore")
-                if "daily" in t: raise SystemExit(f"the free limit of today is used up, {done} done; the rest comes later")
+                if "daily" in t: print(f"the free limit of today is used up, {done} done; the rest comes later"); sys.exit(0)
                 print("  again:", e.code, t[:120])
             except Exception as e: print("  again:", repr(e)[:120])
             time.sleep(8 * (k + 1))

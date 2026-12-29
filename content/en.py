@@ -99,7 +99,8 @@ def build(W, posts, live):
         if r[0] in ("m", "admin") or "</nav>" not in s: continue
         if r[0] != "en":
             up = "../" * (len(r) - 1); x = f"en/a/{f.stem}.html" if r[0] == "a" and f.stem in ids else "en/"
-            n = n.replace("</nav>", f'</nav><a class="ib lg" href="{up}{x}" lang="en" hreflang="en" title="English">EN</a>', 1)
+            en = f'<a class="ib lg" href="{up}{x}" lang="en" hreflang="en" title="English">EN</a>'   # after the search link: t.js turns the first a.ib of the bar into the search box
+            n, k = re.subn(r'(</nav>\s*<a class="ib" href="[^"]*search\.html".*?</a>)', lambda m: m[1] + en, n, count=1, flags=re.S); n = n if k else n.replace("</nav>", "</nav>" + en, 1)
             if x != "en/" or r == ("index.html",): n = n.replace("</head>", f'<link rel="alternate" hreflang="ckb" href="{MARK}{"" if x == "en/" else "a/" + f.name}"><link rel="alternate" hreflang="en" href="{MARK}{x}"></head>', 1)
         n = re.sub(r's\.css\?\w+"', f's.css?{v}"', n)
         if n != s: wr(f, n)

@@ -172,8 +172,9 @@ UI = {k.strip(): v.strip() for k, v in (l.split("=", 1) for l in """
 MONTH = {"کانوونی دووەمی": "January", "شوباتی": "February", "ئازاری": "March", "نیسانی": "April", "ئایاری": "May", "حوزەیرانی": "June", "تەمموزی": "July", "ئابی": "August", "ئەیلوولی": "September", "تشرینی یەکەمی": "October", "تشرینی دووەمی": "November", "کانوونی یەکەمی": "December", "زستانی": "Winter", "بەهاری": "Spring", "هاوینی": "Summer", "پایزی": "Autumn"}
 WHO = {"نووسینی:": "By", "ئامادەکردنی:": "Prepared by", "وەرگێڕانی:": "Translated by", "بەشداری:": "With"}
 sq = lambda t: re.sub(r"\s+", " ", t).strip()
+def HAND(): f = C / "en" / "titles.json"; return json.loads(rd(f)) if f.exists() else {}   # titles translated by hand: they win over Gemma's
 class Words:
-    def __init__(s, titles, books): s.G = json.loads(rd(TABLE)) if TABLE.exists() else {}; s.T = titles; s.B = books; s.miss = {}
+    def __init__(s, titles, books): s.G = {**(json.loads(rd(TABLE)) if TABLE.exists() else {}), **HAND()}; s.T = titles; s.B = books; s.miss = {}
     def one(s, t):
         t = sq(t)
         if not KU.search(t): return t

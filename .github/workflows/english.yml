@@ -1,0 +1,41 @@
+name: English
+# after each publish: new or changed articles are translated by Google's Gemma (the helper on Cloudflare) into content/en/, then the site is published again
+on:
+  workflow_run:
+    workflows: [Website]
+    types: [completed]
+  schedule:
+    - cron: "17 1,9,17 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: english
+jobs:
+  english:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            /content/en.py
+            /content/en/
+          sparse-checkout-cone-mode: false
+          filter: blob:none
+      - name: Translate
+        run: python3 content/en.py run
+      - name: Save and publish again
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "english"; git config user.email "english@users.noreply.github.com"
+          git add content/en
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "English"
+          for k in 1 2 3 4 5; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; sleep 5; done
+          gh workflow run site.yml --ref main

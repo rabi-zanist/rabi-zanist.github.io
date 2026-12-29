@@ -2,3 +2,4 @@
 /* the English side */
 .top .ib.lg{font-weight:700;font-size:1.02rem;padding-inline:8px;width:auto}[lang=en] .top .lg{margin-inline-start:auto}.ennote{margin:12px 0 18px;padding:8px 14px;background:#8881;font-size:1rem;color:var(--soft)}[lang=en] body{font-family:Georgia,"Times New Roman",serif}[lang=en] :is(h1,h2,h3,.top,.shr b){font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}[lang=en] :is(h1,h2,h3){line-height:1.35}.t-n .top a.ib.lg{inset-inline-end:112px}
 [lang=en] :is(p,li,blockquote,.t,.t *){text-align:start}
+[lang=en] .big .ps{left:auto;right:28px}[lang=en] .mini .ps{left:auto;right:10px}[lang=en] .tm .row{flex-direction:row-reverse}[lang=en] .k .en,[lang=en] .tl .en{text-align:start}[lang=en] .top nav{direction:ltr}

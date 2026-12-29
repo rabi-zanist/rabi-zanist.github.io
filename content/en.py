@@ -8,7 +8,6 @@ import re, html, json, hashlib, pathlib, sys, time
 from html.parser import HTMLParser
 C = pathlib.Path(__file__).resolve().parent; D = C / "en"; API = "https://rabi-chat.hossien-hossieni.workers.dev/en"; HOME = "https://rabi-zanist.github.io/"
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: (p.parent.mkdir(parents=True, exist_ok=True), p.write_text(t, encoding="utf8")); E = lambda t: html.escape(t, quote=True)
-CAT = dict(zanistiroj="Science of the Day", barudoxiroj="Affairs of the Day", zanayroj="Scientist of the Day", fizya="Physics", gerdunnasi="Cosmology", tendrusti="Health", jinge="Environment", zewinasi="Geology", zindewerzani="Biology", raport="Reports", ayin="Science and Religion", siyaset="Head in the Clouds blog")
 NAME = "Hossien Rabi"; BIO = "Lecturer of physics at the University of Sulaimani, translator and science writer, and former editor-in-chief of two Kurdish science magazines, Zansti Nwe (New Science) and Zansti Dabran."
 INL = {"b": "b", "strong": "b", "i": "i", "em": "i", "u": "u", "sub": "sub", "sup": "sup"}; RAWT = {"iframe", "video", "audio", "table", "svg"}; VOID = {"img", "hr", "source", "input"}
 KU = re.compile("[\u0620-\u064a\u066e-\u06d5]")
@@ -64,6 +63,8 @@ def who(m):
     return R
 def deep(t): return re.sub(r'((?:src|href)=")\.\./', r"\1../../", t)
 def build(W, posts, live):
+    import en_ui, top, sections   # not needed for run()
+    top_name = lambda k: next((c["name"] for c in sections.CATS if c["k"] == k), k)
     D.mkdir(exist_ok=True); q = D / "queue.json"; Q = set(json.loads(rd(q))) if q.exists() else set(); off = {p["id"] for p in live if p.get("noen")}; IX = []; OK = []
     for p in posts:
         i = p["id"]; f = W / f"a/{i}.html"
@@ -73,38 +74,53 @@ def build(W, posts, live):
     IX.sort(key=lambda x: (not x["i"].startswith("n"),)); wr(W / "en/src/index.json", json.dumps(IX)); r = W / "robots.txt"; t = rd(r)
     if "/en/src/" not in t: wr(r, t.replace("Allow: /\n", "Allow: /\nDisallow: /en/src/\n", 1))
     if not OK: print("English: waiting", len(IX)); return
-    pic = lambda s: (re.search(r'<article>.*?<img src="([^"]+)"', s.split('<div class="rel">')[0], re.S) or [0, ""])[1]; show_d = lambda d: f"{int(d[8:10])} {'January February March April May June July August September October November December'.split()[int(d[5:7]) - 1]} {d[:4]}" if len(d) == 10 else ""
-    tags = lambda p: [CAT[k] for k in p.get("ss", [p["s"]]) if k in CAT]
-    def page(base, path, title, desc, img, main, ku, up):   # a Kurdish page with its frame turned to English
-        s = re.sub(r"<html[^>]*>", '<html lang="en" dir="ltr">', base, count=1); s = re.sub(r"<title>.*?</title>", lambda _: f"<title>{E(title)}</title>", s, count=1, flags=re.S)
+    MARK = re.search(r'<link rel="canonical" href="(https?://[^/]+/)', OK[0][1])[1]; ids = {p["id"] for p, *_ in OK}; EN = {f'a/{p["id"]}.html': e["t"] for p, s, m, e in OK}
+    show_d = lambda d: f"{int(d[8:10])} {'January February March April May June July August September October November December'.split()[int(d[5:7]) - 1]} {d[:4]}" if len(d) == 10 else ""
+    def frame(s, path, ku, title, desc, up):   # the head of a Kurdish page turned to English
+        ku = "" if ku == "index.html" else ku; path = "en/" if path == "en/index.html" else path; desc = desc or BIO
+        s = re.sub(r"<html[^>]*>", '<html lang="en" dir="ltr">', s, count=1); s = re.sub(r"<title>.*?</title>", lambda _: f"<title>{E(title)}</title>", s, count=1, flags=re.S)
         for k, v in (("description", desc), ("og:title", title), ("og:description", desc), ("og:url", MARK + path), ("og:image:alt", title), ("og:site_name", NAME)): s = re.sub(rf'(<meta (?:name|property)="{k}" content=")[^"]*', lambda m: m[1] + E(v), s, count=1)
         s = re.sub(r'(<link rel="canonical" href=")[^"]*', lambda m: m[1] + MARK + path, s, count=1); s = re.sub(r'<link rel="alternate" hreflang[^>]*>', "", s); s = s.replace("</head>", f'<link rel="alternate" hreflang="ckb" href="{MARK}{ku}"><link rel="alternate" hreflang="en" href="{MARK}{path}"></head>', 1)
-        s = re.sub(r'<header class="top">.*?</header>', lambda _: f'<header class="top"><div class="w"><a class="n" href="{up}en/">{NAME}</a><nav><a href="{up}en/">Articles</a><a href="{up}en/#about">About</a></nav><a class="ib lg" href="{up}{ku}" lang="ckb" hreflang="ckb">کوردی</a></div></header>', s, count=1, flags=re.S)
-        s = re.sub(r"<main\b.*?</main>", lambda _: main, s, count=1, flags=re.S); fol = (re.search(r'<p class="ffl">.*?</p>', s, re.S) or [""])[0]
-        for a, b in (("پەڕەی فەیسبووک", "Facebook page"), ("فەیسبووک", "Facebook"), ("ئینستاگرام", "Instagram"), ("یوتیوب", "YouTube")): fol = fol.replace(f">{a}<", f">{b}<")
-        s = re.sub(r"<footer>.*?</footer>.*", lambda _: f'<footer><div class="w"><p>{NAME} / Hossien Hossieni</p><p>The English texts are automatic translations from Kurdish. <a href="{up}">The full website is in Kurdish</a>.</p>{fol}</div></footer><script src="{up}stats.js?1" defer></script>' + (f'<script src="{up}soc.js?3" defer></script>' if "/a/" in path else "") + "</body></html>", s, count=1, flags=re.S)
         return re.sub(r'(<link rel="stylesheet" href=")(?:\.\./)*', lambda m: m[1] + up, s)
-    MARK = re.search(r'<link rel="canonical" href="(https?://[^/]+/)', OK[0][1])[1]; L = []; ids = set()
+    def news(m):   # the moving pictures, with the articles that are there in English
+        if 'class="news"' not in m or not top.NEW: return m
+        old = top.items; top.items = lambda W, k: [[x[0], EN[x[0]], x[2], x[3]] for x in old(W, k) if x[0] in EN]
+        try:
+            L = top.choose(W); box = top.show(L, "big", "نوێترین بابەتەکان", "h2") if L else ""; side = ""
+            for k in top.SIDE:
+                A = [(k, n, x) for n, x in enumerate(top.items(W, k)[:top.SMALL])] if k in top.NEW else []
+                if A: side += top.show(A, "mini", E(top.NEW[k][0]), "h3")
+        finally: top.items = old
+        a = m.index('<div class="news'); z = m.index('<section id="hs-secs"' if '<section id="hs-secs"' in m else '<section class="tm"'); return m[:a] + f'<div class="news{"" if side else " one"}">{box}{f'<div class="side">{side}</div>' if side else ""}</div>' + m[z:]
+    note = f'Most English texts are automatic translations from Kurdish.'
+    h1 = lambda s: html.unescape(re.sub("<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", s, re.S)[1])).strip()
+    w, whole, body = en_ui.make(W, {en_ui.sq(h1(s)): e["t"] for p, s, m, e in OK}, ids, news, frame, note)
     for p, s, m, e in OK:
-        i = p["id"]; ids.add(i); d = re.sub(r"\s+", " ", html.unescape(re.sub("<[^>]+>", " ", re.sub(r"<fig.*?</fig\w+>", "", STAR(e["html"]), flags=re.S)))).strip()[:220]
-        note = f'<p class="ennote">{"Translated from Kurdish." if e.get("x") else "Automatic translation from Kurdish. It may contain mistakes."} <a href="../../a/{i}.html" lang="ckb">کوردی</a></p>'
-        main = f'<main class="w pg"><article><h1>{E(e["t"])}</h1><div class="m">{E(" · ".join(who(m) + [show_d(p["d"])] + tags(p)))}</div>{note}{deep(STAR(e["html"]))}</article></main>'
-        wr(W / f"en/a/{i}.html", page(s, f"en/a/{i}.html", f'{e["t"]} | {NAME}', d, "", main, f"a/{i}.html", "../../"))
-        g = pic(s); g = g if g.startswith("http") else re.sub(r"^\.\./", "../", g); L.append(f'<li class="k"><a href="a/{i}.html">' + (f'<img src="{E(g)}" alt="" loading="lazy" referrerpolicy="no-referrer">' if g else "") + f'<h3>{E(e["t"])}</h3></a><div class="m">{E(" · ".join([show_d(p["d"])] + tags(p)))}</div></li>')
-    main = f'<main class="w pg"><h1>{NAME}</h1><p id="about">{BIO}</p><h2 class="sub">Articles</h2><ul class="l grid">{"".join(L)}</ul></main>'
-    wr(W / "en/index.html", page(rd(W / "photos.html"), "en/", f"{NAME}: physics and science", BIO, "", main, "", "../"))
+        i = p["id"]; src = f"a/{i}.html"; out = "en/" + src; t = STAR(e["html"]); d = re.sub(r"\s+", " ", html.unescape(re.sub("<[^>]+>", " ", re.sub(r"<fig.*?</fig\w+>", "", t, flags=re.S)))).strip()[:220]
+        says = f'<p class="ennote">{"Translated from Kurdish." if e.get("x") else "Automatic translation from Kurdish. It may contain mistakes."} <a href="../../a/{i}.html" lang="ckb">کوردی</a></p>'
+        tags = [en_ui.UI.get(x) or x for x in (w.one(top_name(k)) or "" for k in p.get("ss", [p["s"]])) if x]; r = re.search(r'<div class="rel">.*?(?=</article>|</main>)', s, re.S)
+        if r: r = re.sub(r'<li class="k" data-s="[^"]*\bsiyaset\b[^"]*">(?:(?!</li>).)*</li>', "", r[0], flags=re.S); r = body(src, out, r); r = r if "<li" in r else ""
+        whole(src, out, f'<main class="w pg art"><article><h1>{E(e["t"])}</h1><div class="m">{E(" · ".join(who(m) + [show_d(p["d"])] + tags))}</div>{says}{deep(t)}{r or ""}</article></main>', f'{e["t"]} | {NAME}', d, f'<script src="../../soc.js?3" defer></script>', s)
+    miss = list(w.miss)   # titles and labels without English: one more thing for run() to translate
+    if miss:
+        B = [["ناونیشانی وتار و بەشەکانی ماڵپەڕەکە"]]; n = 0
+        for x in miss:
+            if n + len(x) > 1300: B.append([]); n = 0
+            B[-1].append(x); n += len(x)
+        x = dict(h=hashlib.sha1(json.dumps(B, ensure_ascii=False).encode()).hexdigest()[:16], t=[], l=[], b=B); wr(W / "en/src/ui.json", json.dumps(x, ensure_ascii=False)); IX.insert(0, dict(i="ui", h=x["h"], n=len(B))); wr(W / "en/src/index.json", json.dumps(IX))
+    print("English: titles waiting", len(miss), sum(map(len, miss)))
     j = W / "s.css"; wr(j, rd(j) + rd(C / "en.css")); import zlib; v = format(zlib.crc32(j.read_bytes()), "08x")
     for f in W.rglob("*.html"):   # the EN button on Kurdish pages, and the new address of the style
         r = f.relative_to(W).parts; s = n = rd(f)
         if r[0] in ("m", "admin") or "</nav>" not in s: continue
         if r[0] != "en":
-            up = "../" * (len(r) - 1); x = f"en/a/{f.stem}.html" if r[0] == "a" and f.stem in ids else "en/"
+            up = "../" * (len(r) - 1); q = "/".join(r); q = "" if q == "index.html" else q; same = (W / "en" / (q or "index.html")).exists(); x = "en/" + q if same else "en/"
             en = f'<a class="ib lg" href="{up}{x}" lang="en" hreflang="en" title="English">EN</a>'   # after the search link: t.js turns the first a.ib of the bar into the search box
             n, k = re.subn(r'(</nav>\s*<a class="ib" href="[^"]*search\.html".*?</a>)', lambda m: m[1] + en, n, count=1, flags=re.S); n = n if k else n.replace("</nav>", "</nav>" + en, 1)
-            if x != "en/" or r == ("index.html",): n = n.replace("</head>", f'<link rel="alternate" hreflang="ckb" href="{MARK}{"" if x == "en/" else "a/" + f.name}"><link rel="alternate" hreflang="en" href="{MARK}{x}"></head>', 1)
+            if same: n = n.replace("</head>", f'<link rel="alternate" hreflang="ckb" href="{MARK}{q}"><link rel="alternate" hreflang="en" href="{MARK}{x}"></head>', 1)
         n = re.sub(r's\.css\?\w+"', f's.css?{v}"', n)
         if n != s: wr(f, n)
-    j = W / "sitemap.xml"; s = rd(j); wr(j, s.replace("</urlset>", "".join(f"<url><loc>{MARK}{x}</loc></url>" for x in ["en/"] + [f"en/a/{i}.html" for i in sorted(ids)]) + "</urlset>"))
+    j = W / "sitemap.xml"; s = rd(j); wr(j, s.replace("</urlset>", "".join(f"<url><loc>{MARK}{x}</loc></url>" for x in sorted(re.sub(r"index\.html$", "", "/".join(f.relative_to(W).parts)) for f in (W / "en").rglob("*.html"))) + "</urlset>"))
     print("English:", len(OK), "articles, waiting", sum(1 for x in IX if not (D / f'{x["i"]}.json').exists()))
 def run(minutes=25):
     import urllib.request, urllib.error
@@ -125,6 +141,13 @@ def run(minutes=25):
         if time.time() > end: break
         src = get(f'{HOME}en/src/{x["i"]}.json?{x["h"]}')
         if not src or src["h"] != x["h"]: continue
+        if x["i"] == "ui":
+            G = json.loads(rd(f)) if f.exists() else {}
+            for k, b in enumerate(src["b"]):
+                if time.time() > end: break
+                r = get(API, dict(id="ui", k=k, h=x["h"]))
+                if r and len(r.get("s", [])) == len(b): G.update({a: re.sub(r"<[^>]+>|\*", "", v).strip() for a, v in list(zip(b, r["s"]))[k == 0:] if v and not KU.search(v)})
+            wr(f, json.dumps(G, ensure_ascii=False, indent=0, sort_keys=True)); done += 1; print("titles:", len(G)); continue
         S = []
         for k, b in enumerate(src["b"]):
             r = get(API, dict(id=x["i"], k=k, h=x["h"]))

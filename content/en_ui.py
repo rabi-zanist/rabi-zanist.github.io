@@ -238,6 +238,7 @@ def make(W, titles, urls, news, frame, note):
         s = rd(W / src); m = re.search(r"<main\b.*?</main>", s, re.S)[0]; out = "en/" + src; up = "../" * out.count("/"); x = ""
         if src == "index.html": m = news(m); x = f'<script src="data.js?1" defer></script><script src="home.js?1" defer></script><script src="{up}top.js?4" defer></script>'
         if src == "issues.html": x = f'<script src="{up}issues.js" defer></script>'
+        if src == "about.html" and (P.exists(b := P.join(P.dirname(__file__), "about.en.html"))) and 'class="t bio"' in m: m = re.sub(r'<div class="t bio">.*?</div>', lambda _: open(b, encoding="utf8").read(), m, count=1, flags=re.S)   # his biography has its own English text
         n = body(src, out, m)
         if src == "books.html": n = re.sub(r'<h3>([^<]*)</h3><div class="m en">([^<]*)</div>', lambda q: f'<h3>{q[1]}</h3><div class="m en">{q[2][len(q[1]):].lstrip(" ·") if q[2].startswith(q[1]) else q[2]}</div>'.replace('<div class="m en"></div>', ""), n)
         k = re.search(r"</main>\s*(<script>.*?</script>)", s, re.S); x = (js(k[1]) if k else "") + x

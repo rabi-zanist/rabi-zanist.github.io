@@ -45,11 +45,14 @@ def local(t):   # links inside the text; pictures stay as marks {{address}} unti
     t = re.sub(r'\bhref="((?!https?:|#|mailto:)[^"]+|' + re.escape(S) + r'[^"]*\.html[^"]*)"', lambda m: f'href="{inside(m[1])}"', t)
     return re.sub(r'\bsrc="([^"]+)"', lambda m: 'src="{{' + (m[1] if m[1].startswith("http") else S + re.sub(r"^(?:\.\./)+", "", m[1])) + '}}"', t)
 def article(i, ks, names):
-    s = page(f"a/{i}.html"); a = s[s.index("<article>"):s.index("</article>")]; m = re.search(r'<div class="m">(.*?)</div>', a, re.S); by = plain(m[1]); d = re.search(r"(\d\d)/(\d\d)/(\d{4})", by); who = [x for x in by.split(" · ") if ":" in x]
+    s = page(f"a/{i}.html"); a = s[s.index("<article>"):s.index("</article>")]; fb = re.search(r'<div class="b-vid"[^>]*><iframe src="https://www\.facebook\.com/plugins/video\.php\?href=([^"&]+)[^>]*></iframe></div>', a)
+    if fb: a = a.replace(fb[0], f'<p><a href="{html.escape(urllib.parse.unquote(fb[1]))}">ڤیدیۆکە لە فەیسبووک ببینە</a></p>')   # free blogs do not show Facebook's player
+    m = re.search(r'<div class="m">(.*?)</div>', a, re.S); by = plain(m[1]); d = re.search(r"(\d\d)/(\d\d)/(\d{4})", by); who = [x for x in by.split(" · ") if ":" in x]
     if not d: return None
     t = plain(re.search(r"<h1>(.*?)</h1>", a, re.S)[1]); voice = re.search(r'<audio[^>]*src="\.\./(v/[^"]+)"', a)
     a = re.sub(r'<div class="b-vid"><iframe[^>]*?/embed/([\w-]{11})[^>]*></iframe></div>', r'<figure data-yt="\1"></figure>', a.split('<div class="rel">')[0]); a = a.replace(m[0], "", 1); a = re.sub(r'<div class="vo".*?</div>|<script.*?</script>|<h1>.*?</h1>|<article>', "", a, flags=re.S); a = local(re.sub(r"<div class=\"t\">|</div>", "", a))
     pic = re.search(r"\{\{(.*?)\}\}", a) or re.search(r'data-yt="([\w-]{11})"', a); pic = pic and (pic if pic[0][0] == "{" else [0, f"https://i.ytimg.com/vi/{pic[1]}/hqdefault.jpg"]); b = [small(" · ".join(who))] if who else []
+    if fb and not pic: pic = re.search(r'<meta property="og:image" content="([^"]+)"', s)
     if voice: b.append(block("audio", f'<figure class="wp-block-audio"><audio controls src="{S}{voice[1]}" preload="none"></audio><figcaption class="wp-element-caption">دەنگی دەستکرد: Vekol TTS, Revge, CC BY-NC 4.0</figcaption></figure>'))
     return dict(title=t, content="\n\n".join(b + [blocks(a)]), day=f"{d[3]}-{d[2]}-{d[1]}", pic=html.unescape(pic[1]) if pic else "", cats=[names[k] for k in ks if names.get(k)])
 def short(c):   # the line that Google and shared links show under the title

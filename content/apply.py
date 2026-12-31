@@ -21,6 +21,8 @@ for p in posts:
 for p in posts:   # a post with a YouTube video and no picture of its own takes the picture of the video
     m = re.search(r"youtube(?:-nocookie)?\.com/embed/([\w-]{11})", p.get("html") or "")
     if m and not p.get("img"): p["img"] = f"https://i.ytimg.com/vi/{m[1]}/hqdefault.jpg"; p["_yt"] = True
+for p in posts:   # a video from his Facebook page (fbvideo.py): its picture gets the play sign too
+    if "facebook.com/plugins/video.php" in (p.get("html") or "") and p.get("img"): p["_yt"] = True
 import sections, top; sections.before(W, C, posts)   # the categories, set in /admin/
 if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)

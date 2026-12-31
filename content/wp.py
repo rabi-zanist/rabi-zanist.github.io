@@ -87,12 +87,13 @@ def run():
         try:
             a = article(i, ks, names)
             if not a: continue
+            if "ڤیدیۆکان" in a["cats"]: a["v"] = 2
             h = hashlib.sha1(json.dumps(a, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]; w = old.get(i, {})
             if w.get("h") == h: continue
             if i in there and not w: old[i] = dict(h=h); continue   # came with the first import: leave as it is
             for c in a["cats"]:
                 if c not in C: C[c] = api("categories/new", dict(name=c))["ID"]
-            d = dict(title=a["title"], content=a["content"], categories_by_id=[C[c] for c in a["cats"]], status="publish", excerpt=short(a["content"]))
+            d = dict(title=a["title"], content=a["content"], categories=[c for c in a["cats"]], status="publish", excerpt=short(a["content"]))
             for u in dict.fromkeys(re.findall(r"\{\{(.*?)\}\}", a["content"])):   # every picture goes into the library of the blog
                 try: n, v = picture(html.unescape(u))
                 except Exception as e: print("picture:", i, e); n, v = 0, html.unescape(u); h = ""   # tried again next time

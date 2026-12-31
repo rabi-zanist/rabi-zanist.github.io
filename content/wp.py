@@ -1,9 +1,9 @@
-"""Copies Hossien's own articles from this site to his WordPress blog after each publish (see .github/workflows/wordpress.yml).
+"""Keeps a full second copy of the articles of this site on his WordPress blog after each publish (see .github/workflows/wordpress.yml).
 One direction only: what is written here goes there. content/wp.json remembers what was sent. The key is the repository secret WP_TOKEN."""
 import datetime, hashlib, html, json, os, pathlib, re, sys, time, urllib.error, urllib.request
 S = "https://rabi-zanist.github.io/"; BLOG = os.environ.get("WP_API", "https://public-api.wordpress.com/wp/v2/sites/rabizanist.wordpress.com/"); AUTH = os.environ.get("WP_AUTH") or "Bearer " + os.environ.get("WP_TOKEN", "").strip()
 LOCAL = os.environ.get("WP_LOCAL"); STATE = pathlib.Path(os.environ.get("WP_STATE", pathlib.Path(__file__).parent / "wp.json")); MOST = 25
-OWN = ("نووسینی: حوسێن ڕابی", "ئامادەکردنی: حوسێن ڕابی")   # his own; translations of other writers and other people's articles are not copied
+key = lambda u: "p-" + hashlib.sha1(u.encode()).hexdigest()[:14]   # the name of a picture in the WordPress library: the same address always gives the same name
 def web(u, data=None, head=None, raw=False, tries=3):
     for k in range(tries):
         try:
@@ -36,22 +36,36 @@ def blocks(t):
         else: out.append(block("html", q.strip()))
     return "\n\n".join(out)
 small = lambda t: block("paragraph", f'<p class="has-small-font-size">{t}</p>', ' {"fontSize":"small"}')
+TO = {"index": "/", "own": "/", "magazine": "/category/lvinzanisti/", "books": "/books/", "issues": "/issues/", "lectures": "/lectures/", "interviews": "/interviews/", "about": "/about/", "papers": "/papers/", "photos": "/photos/"}
+def inside(u):   # an address on this site -> the same thing on the blog
+    u = re.sub(r"^(?:\.\./)+|^" + re.escape(S), "", u); m = re.match(r"(a|c|w|m)/([\w-]+)\.html", u) or re.match(r"()([\w-]+)\.html", u)
+    if not m: return S + u
+    return {"a": "/?name=" + m[2], "c": f"/category/{m[2]}/", "w": f"/interviews/w-{m[2].lower()}/".replace("--", "-"), "m": f"/issues/{m[2].lower().replace('_', '-')}/"}.get(m[1]) or (TO.get(m[2]) + ("#" + u.split("#")[1] if "#" in u else "") if m[2] in TO else "/?name=" + m[2])
+def local(t):   # links inside the text; pictures stay as marks {{address}} until they are in the library
+    t = re.sub(r'\bhref="((?!https?:|#|mailto:)[^"]+|' + re.escape(S) + r'[^"]*\.html[^"]*)"', lambda m: f'href="{inside(m[1])}"', t)
+    return re.sub(r'\bsrc="([^"]+)"', lambda m: 'src="{{' + (m[1] if m[1].startswith("http") else S + re.sub(r"^(?:\.\./)+", "", m[1])) + '}}"', t)
 def article(i, ks, names):
     s = page(f"a/{i}.html"); a = s[s.index("<article>"):s.index("</article>")]; m = re.search(r'<div class="m">(.*?)</div>', a, re.S); by = plain(m[1]); d = re.search(r"(\d\d)/(\d\d)/(\d{4})", by); who = [x for x in by.split(" · ") if ":" in x]
-    if "وەرگێڕانی" in by or not who or any(x not in OWN for x in who) or not d: return None
+    if not d: return None
     t = plain(re.search(r"<h1>(.*?)</h1>", a, re.S)[1]); voice = re.search(r'<audio[^>]*src="\.\./(v/[^"]+)"', a)
-    a = re.sub(r'<div class="b-vid"><iframe[^>]*?/embed/([\w-]{11})[^>]*></iframe></div>', r'<figure data-yt="\1"></figure>', a.split('<div class="rel">')[0]); a = a.replace(m[0], "", 1); a = re.sub(r'<div class="vo".*?</div>|<script.*?</script>|<h1>.*?</h1>|<article>', "", a, flags=re.S); a = re.sub(r"<div class=\"t\">|</div>", "", a); a = re.sub(r'\b(href|src)="\.\./', rf'\1="{S}', a)
-    pic = re.search(r'<img[^>]*src="([^"]+)"', a); b = [small(who[0])]
+    a = re.sub(r'<div class="b-vid"><iframe[^>]*?/embed/([\w-]{11})[^>]*></iframe></div>', r'<figure data-yt="\1"></figure>', a.split('<div class="rel">')[0]); a = a.replace(m[0], "", 1); a = re.sub(r'<div class="vo".*?</div>|<script.*?</script>|<h1>.*?</h1>|<article>', "", a, flags=re.S); a = local(re.sub(r"<div class=\"t\">|</div>", "", a))
+    pic = re.search(r"\{\{(.*?)\}\}", a); b = [small(" · ".join(who))] if who else []
     if voice: b.append(block("audio", f'<figure class="wp-block-audio"><audio controls src="{S}{voice[1]}" preload="none"></audio><figcaption class="wp-element-caption">دەنگی دەستکرد: Vekol TTS, Revge, CC BY-NC 4.0</figcaption></figure>'))
-    b += [blocks(a), small(f'<a href="{S}a/{i}.html">ئەم بابەتە لە ماڵپەڕی حوسێن ڕابی</a>')]
-    return dict(title=t, content="\n\n".join(b), day=f"{d[3]}-{d[2]}-{d[1]}", pic=html.unescape(pic[1]) if pic else "", cats=[names[k] for k in ks if names.get(k)])
-def picture(u, i):
+    return dict(title=t, content="\n\n".join(b + [blocks(a)]), day=f"{d[3]}-{d[2]}-{d[1]}", pic=html.unescape(pic[1]) if pic else "", cats=[names[k] for k in ks if names.get(k)])
+def picture(u):
+    i = key(u); r = api(f"media?slug={i}&_fields=id,source_url")
+    if r: return r[0]["id"], r[0]["source_url"]
     b, h = web(u, raw=True); ty = h.get_content_type(); ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(ty, "jpg")
-    return json.loads(web(BLOG + "media", b, {"Authorization": AUTH, "Content-Type": ty, "Content-Disposition": f'attachment; filename="{i}.{ext}"'}))["id"]
+    r = json.loads(web(BLOG + "media", b, {"Authorization": AUTH, "Content-Type": ty, "Content-Disposition": f'attachment; filename="{i}.{ext}"'})); return r["id"], r["source_url"]
 def run():
     if AUTH == "Bearer ": print("no key yet (repository secret WP_TOKEN): nothing copied"); return
     o = page("own.html"); names = {k: html.unescape(v).strip() for k, v in re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', o)}
-    L = {i: k.split() for k, i in re.findall(r'<li class="k" data-s="([^"]*)"><a href="a/([\w-]+)\.html"', o)}; old = json.loads(STATE.read_text(encoding="utf8")) if STATE.exists() else {}
+    q = page("magazine.html"); names.update({k: html.unescape(v).strip() for k, v in re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', q)}); names["lvinz"] = "لڤینی زانستی"
+    ls = lambda t: {i: k.split() for k, i in re.findall(r'<li class="k" data-s="([^"]*)"><a href="a/([\w-]+)\.html"', t)}; L = ls(o)
+    for i, k in ls(q).items(): L[i] = L.get(i, k) + ["lvinz"]
+    for i, k in ls(page("c/siyaset.html").replace("../a/", "a/")).items(): L.setdefault(i, k)
+    names.setdefault("siyaset", "بلۆگی سەرلەهەوران")
+    old = json.loads(STATE.read_text(encoding="utf8")) if STATE.exists() else {}
     if len(L) < 100: raise SystemExit("the list of articles looks broken: nothing copied")
     there = {}; n = 1
     while True:
@@ -65,18 +79,20 @@ def run():
             if not a: continue
             h = hashlib.sha1(json.dumps(a, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]; w = old.get(i, {})
             if w.get("h") == h: continue
-            if i in there and not w: old[i] = dict(h=h, p=a["pic"]); continue   # came with the first import: leave as it is
+            if i in there and not w: old[i] = dict(h=h); continue   # came with the first import: leave as it is
             for c in a["cats"]:
                 if c not in C: C[c] = api("categories", dict(name=c))["id"]
             d = dict(title=a["title"], content=a["content"], categories=[C[c] for c in a["cats"]], status="publish")
-            if a["pic"] and w.get("p") != a["pic"]:
-                try: d["featured_media"] = picture(a["pic"], i)
-                except Exception as e: print("picture:", i, e); a["pic"] = w.get("p", ""); h = ""   # tried again next time
+            for u in dict.fromkeys(re.findall(r"\{\{(.*?)\}\}", a["content"])):   # every picture goes into the library of the blog
+                try: n, v = picture(html.unescape(u))
+                except Exception as e: print("picture:", i, e); n, v = 0, html.unescape(u); h = ""   # tried again next time
+                d["content"] = d["content"].replace("{{" + u + "}}", html.escape(v))
+                if n and html.unescape(u) == a["pic"]: d["featured_media"] = n
             if i in there: api(f"posts/{there[i]}", d); print("changed:", i, a["title"])
             else:
                 t = a["day"] + "T" + (f"{i[9:11]}:{i[11:13]}:00" if re.fullmatch(r"n\d{14}", i) else "10:00:00"); now = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).isoformat()[:19]
                 api("posts", dict(d, slug=i, **({"date": t} if t < now else {}))); print("copied:", i, a["title"])
-            old[i] = dict(h=h, p=a["pic"]); done += 1
+            old[i] = dict(h=h); done += 1
         except Exception as e: print("::warning::", i, e)
     gone = [i for i in old if i not in L and i in there]
     if len(gone) <= 3:   # deleted here: hidden there (a draft), never erased

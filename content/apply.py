@@ -143,7 +143,7 @@ for f in W.rglob("*.html"):   # the category filter over a list knows posts that
     s = rd(f)
     if "e.dataset.s==s.value" in s: wr(f, s.replace("e.dataset.s==s.value", 'e.dataset.s.split(" ").includes(s.value)'))
 sections.after(W)
-for n, x in (("t.js", rd(C / "vid.js")), ("s.css", ".vd{overflow:hidden}.vpv{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:0;transform:scale(1.3)}.vd:has(.vpv)::before,.vd:has(.vpv)::after,.sd:has(.vpv)::before{opacity:0!important}")):   # videos play under the mouse
+for n, x in (("t.js", rd(C / "vid.js")), ("s.css", ".vd{overflow:hidden}.vpv{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:0;transform:scale(1.3)}.vd:has(.vpv)::before,.vd:has(.vpv)::after,.sd:has(.vpv)::before{opacity:0!important}@media (min-width:1000px){[lang=en] .top .w{max-width:1290px}[lang=en] .top nav{column-gap:13px}[lang=en] .top nav a{font-size:15px}.top .w{column-gap:12px}.top nav{column-gap:14px}[lang=en] .top nav{column-gap:11px}:is(.t-k,.t-h,.t-g) .top nav a{padding-inline:5px}:is(.t-k,.t-h,.t-g) .top nav{column-gap:4px}}@media (min-width:1000px) and (max-width:1300px){:is(.t-k,.t-h,.t-g) .top nav a::before{display:none}}")):   # videos play under the mouse
     if x[:40] not in rd(W / n): wr(W / n, rd(W / n) + "\n" + x)
 # where a text comes from stands at its end, a web address as a short link
 def source(t):

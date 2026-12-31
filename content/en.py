@@ -110,7 +110,7 @@ def build(W, posts, live):
             B[-1].append(x); n += len(x)
         x = dict(h=hashlib.sha1(json.dumps(B, ensure_ascii=False).encode()).hexdigest()[:16], t=[], l=[], b=B); wr(W / "en/src/ui.json", json.dumps(x, ensure_ascii=False)); IX.insert(0, dict(i="ui", h=x["h"], n=len(B))); wr(W / "en/src/index.json", json.dumps(IX))
     print("English: titles waiting", len(miss), sum(map(len, miss)))
-    j = W / "s.css"; wr(j, rd(j) + rd(C / "en.css")); import zlib; v = format(zlib.crc32(j.read_bytes()), "08x")
+    j = W / "s.css"; wr(j, rd(j) + rd(C / "en.css")); import zlib; v = format(zlib.crc32(j.read_bytes()), "08x"); vj = format(zlib.crc32((W / "t.js").read_bytes() + (W / "en/t.js").read_bytes()), "08x")
     for f in W.rglob("*.html"):   # the EN button on Kurdish pages, and the new address of the style
         r = f.relative_to(W).parts; s = n = rd(f)
         if r[0] in ("m", "admin") or "</nav>" not in s: continue
@@ -119,7 +119,7 @@ def build(W, posts, live):
             en = f'<a class="ib lg" href="{up}{x}" lang="en" hreflang="en" title="English">EN</a>'   # after the search link: t.js turns the first a.ib of the bar into the search box
             n, k = re.subn(r'(</nav>\s*<a class="ib" href="[^"]*search\.html".*?</a>)', lambda m: m[1] + en, n, count=1, flags=re.S); n = n if k else n.replace("</nav>", "</nav>" + en, 1)
             if same: n = n.replace("</head>", f'<link rel="alternate" hreflang="ckb" href="{MARK}{q}"><link rel="alternate" hreflang="en" href="{MARK}{x}"></head>', 1)
-        n = re.sub(r's\.css\?\w+"', f's.css?{v}"', n)
+        n = re.sub(r'\bt\.js\?\w+"', f't.js?{vj}"', re.sub(r's\.css\?\w+"', f's.css?{v}"', n))
         if n != s: wr(f, n)
     j = W / "sitemap.xml"; s = rd(j); wr(j, s.replace("</urlset>", "".join(f"<url><loc>{MARK}{x}</loc></url>" for x in sorted(re.sub(r"index\.html$", "", "/".join(f.relative_to(W).parts)) for f in (W / "en").rglob("*.html"))) + "</urlset>"))
     print("English:", len(OK), "articles, waiting", sum(1 for x in IX if not (D / f'{x["i"]}.json').exists()))

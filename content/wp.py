@@ -65,32 +65,8 @@ def picture(u):
     r = json.loads(web(BLOG + "media/new", body, {"Authorization": AUTH, "Content-Type": "multipart/form-data; boundary=" + q}))
     if not r.get("media"): raise RuntimeError("not taken: " + str(r.get("errors"))[:200])
     return r["media"][0]["ID"], r["media"][0]["URL"]
-SEEN = """<!-- wp:group {"layout":{"type":"constrained","contentSize":"740px"}} -->
-<div class="wp-block-group"><!-- wp:group {"style":{"spacing":{"blockGap":"0.35rem","margin":{"bottom":"1rem"}},"color":{"text":"#6b6b6b"},"typography":{"fontSize":"0.95rem"}},"layout":{"type":"flex","flexWrap":"nowrap"}} -->
-<div class="wp-block-group has-text-color" style="color:#6b6b6b;margin-bottom:1rem;font-size:0.95rem"><!-- wp:paragraph -->
-<p>ئەم بابەتە</p>
-<!-- /wp:paragraph -->
-
-<!-- wp:jetpack/blog-stats {"label":"جار بینراوە","statsOption":"post"} /--></div>
-<!-- /wp:group --></div>
-<!-- /wp:group -->
-
-"""   # above each article: how many times it was read
-def straight():   # both edges of the text of every article and page are straight, as on this site (the setting is in the page designs of the blog)
-    T = "https://public-api.wordpress.com/wp/v2/sites/" + BLOG.rstrip("/").split("/")[-1] + "/templates"
-    call = lambda p, d=None: json.loads(web(T + p, json.dumps(d).encode() if d is not None else None, {"Authorization": AUTH, "Content-Type": "application/json"}))
-    try:
-        for t in call("?context=edit&per_page=100"):
-            s = t["content"]["raw"]; i = s.find("<!-- wp:post-content")
-            if i < 0 or t["slug"] in ("index", "home", "archive", "search"): continue
-            n = s
-            if "text-align:justify" not in s: e = s.index("/-->", i) + 4; n = s[:i] + '<!-- wp:group {"layout":{"type":"default"}} -->\n<div class="wp-block-group" style="text-align:justify">' + s[i:e] + "</div>\n<!-- /wp:group -->" + s[e:]
-            if t["slug"] == "single" and "jetpack/blog-stats" not in n: g = n.rfind("<!-- wp:group", 0, n.find("<!-- wp:post-content")); n = n[:g] + SEEN + n[g:]
-            if n != s: call("/" + t["id"], {"content": n}); print("page design:", t["id"])
-    except Exception as e: print("::warning::the text could not be justified:", str(e)[:300])
 def run():
     if AUTH == "Bearer ": print("no key yet (repository secret WP_TOKEN): nothing copied"); return
-    if not LOCAL: straight()
     o = page("own.html"); names = {k: html.unescape(v).strip() for k, v in re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', o)}
     q = page("magazine.html"); names.update({k: html.unescape(v).strip() for k, v in re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', q)}); names["lvinz"] = "لڤینی زانستی"
     ls = lambda t: {i: k.split() for k, i in re.findall(r'<li class="k" data-s="([^"]*)"><a href="a/([\w-]+)\.html"', t)}; L = ls(o)

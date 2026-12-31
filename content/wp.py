@@ -1,7 +1,7 @@
 """Keeps a full second copy of the articles of this site on his WordPress blog after each publish (see .github/workflows/wordpress.yml).
 One direction only: what is written here goes there. content/wp.json remembers what was sent. The key is the repository secret WP_TOKEN."""
 import datetime, hashlib, html, json, os, pathlib, re, sys, time, urllib.error, urllib.request
-S = "https://rabi-zanist.github.io/"; BLOG = os.environ.get("WP_API", "https://public-api.wordpress.com/wp/v2/sites/rabizanist.wordpress.com/"); AUTH = os.environ.get("WP_AUTH") or "Bearer " + os.environ.get("WP_TOKEN", "").strip()
+S = "https://rabi-zanist.github.io/"; BLOG = os.environ.get("WP_API", "https://public-api.wordpress.com/rest/v1.1/sites/rabizanist.wordpress.com/"); AUTH = os.environ.get("WP_AUTH") or "Bearer " + os.environ.get("WP_TOKEN", "").strip()
 LOCAL = os.environ.get("WP_LOCAL"); STATE = pathlib.Path(os.environ.get("WP_STATE", pathlib.Path(__file__).parent / "wp.json")); MOST = 25
 key = lambda u: "p-" + hashlib.sha1(u.encode()).hexdigest()[:14]   # the name of a picture in the WordPress library: the same address always gives the same name
 def web(u, data=None, head=None, raw=False, tries=3):
@@ -10,7 +10,7 @@ def web(u, data=None, head=None, raw=False, tries=3):
             with urllib.request.urlopen(urllib.request.Request(u, data, {"User-Agent": "rabi-zanist-copy/1.0 (https://rabi-zanist.github.io)", **(head or {})}), timeout=60) as r: b = r.read(); return (b, r.headers) if raw else b.decode("utf8")
         except urllib.error.HTTPError as e:
             t = e.read().decode("utf8", "replace")[:300]
-            if u.startswith(BLOG) and (e.code in (401, 403) or '"status":401' in t or 'forbidden_status' in t): print("::error::WordPress refused the key (WP_TOKEN):", t); sys.exit(1)
+            if u.startswith(BLOG) and (e.code in (401, 403) or '"status":401' in t or 'forbidden_status' in t): print("::error::WordPress refused the key (WP_TOKEN):", e.code, u.split("?")[0], t); sys.exit(1)
             if e.code < 500 and e.code != 429 or k == tries - 1: raise RuntimeError(f"{e.code} {u} {t}")
         except OSError:
             if k == tries - 1: raise
@@ -53,10 +53,13 @@ def article(i, ks, names):
     if voice: b.append(block("audio", f'<figure class="wp-block-audio"><audio controls src="{S}{voice[1]}" preload="none"></audio><figcaption class="wp-element-caption">دەنگی دەستکرد: Vekol TTS, Revge, CC BY-NC 4.0</figcaption></figure>'))
     return dict(title=t, content="\n\n".join(b + [blocks(a)]), day=f"{d[3]}-{d[2]}-{d[1]}", pic=html.unescape(pic[1]) if pic else "", cats=[names[k] for k in ks if names.get(k)])
 def picture(u):
-    i = key(u); r = api(f"media?slug={i}&_fields=id,source_url")
-    if r: return r[0]["id"], r[0]["source_url"]
+    i = key(u); r = [m for m in api(f"media/?search={i}&number=5&fields=ID,URL,file")["media"] if i in m["URL"]]
+    if r: return r[0]["ID"], r[0]["URL"]
     b, h = web(u, raw=True); ty = h.get_content_type(); ext = {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(ty, "jpg")
-    r = json.loads(web(BLOG + "media", b, {"Authorization": AUTH, "Content-Type": ty, "Content-Disposition": f'attachment; filename="{i}.{ext}"'})); return r["id"], r["source_url"]
+    q = "----" + i; body = f'--{q}\r\nContent-Disposition: form-data; name="media[]"; filename="{i}.{ext}"\r\nContent-Type: {ty}\r\n\r\n'.encode() + b + f"\r\n--{q}--\r\n".encode()
+    r = json.loads(web(BLOG + "media/new", body, {"Authorization": AUTH, "Content-Type": "multipart/form-data; boundary=" + q}))
+    if not r.get("media"): raise RuntimeError("not taken: " + str(r.get("errors"))[:200])
+    return r["media"][0]["ID"], r["media"][0]["URL"]
 def run():
     if AUTH == "Bearer ": print("no key yet (repository secret WP_TOKEN): nothing copied"); return
     o = page("own.html"); names = {k: html.unescape(v).strip() for k, v in re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', o)}
@@ -69,9 +72,9 @@ def run():
     if len(L) < 100: raise SystemExit("the list of articles looks broken: nothing copied")
     there = {}; n = 1
     while True:
-        r = api(f"posts?per_page=100&page={n}&status=publish,draft,private,future&_fields=id,slug"); there.update({p["slug"]: p["id"] for p in r}); n += 1
+        r = api(f"posts/?number=100&page={n}&status=publish,draft,private,future&fields=ID,slug")["posts"]; there.update({p["slug"]: p["ID"] for p in r}); n += 1
         if len(r) < 100: break
-    C = {html.unescape(c["name"]): c["id"] for c in api("categories?per_page=100&_fields=id,name")}; done = 0
+    C = {html.unescape(c["name"]): c["ID"] for c in api("categories/?number=100&fields=ID,name")["categories"]}; done = 0
     for i, ks in L.items():
         if done >= MOST: print("the rest next time"); break
         try:
@@ -81,17 +84,17 @@ def run():
             if w.get("h") == h: continue
             if i in there and not w: old[i] = dict(h=h); continue   # came with the first import: leave as it is
             for c in a["cats"]:
-                if c not in C: C[c] = api("categories", dict(name=c))["id"]
-            d = dict(title=a["title"], content=a["content"], categories=[C[c] for c in a["cats"]], status="publish")
+                if c not in C: C[c] = api("categories/new", dict(name=c))["ID"]
+            d = dict(title=a["title"], content=a["content"], categories_by_id=[C[c] for c in a["cats"]], status="publish")
             for u in dict.fromkeys(re.findall(r"\{\{(.*?)\}\}", a["content"])):   # every picture goes into the library of the blog
                 try: n, v = picture(html.unescape(u))
                 except Exception as e: print("picture:", i, e); n, v = 0, html.unescape(u); h = ""   # tried again next time
                 d["content"] = d["content"].replace("{{" + u + "}}", html.escape(v))
-                if n and html.unescape(u) == a["pic"]: d["featured_media"] = n
+                if n and html.unescape(u) == a["pic"]: d["featured_image"] = str(n)
             if i in there: api(f"posts/{there[i]}", d); print("changed:", i, a["title"])
             else:
                 t = a["day"] + "T" + (f"{i[9:11]}:{i[11:13]}:00" if re.fullmatch(r"n\d{14}", i) else "10:00:00"); now = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).isoformat()[:19]
-                api("posts", dict(d, slug=i, **({"date": t} if t < now else {}))); print("copied:", i, a["title"])
+                api("posts/new", dict(d, slug=i, **({"date": t} if t < now else {}))); print("copied:", i, a["title"])
             old[i] = dict(h=h); done += 1
         except Exception as e: print("::warning::", i, e)
     gone = [i for i in old if i not in L and i in there]

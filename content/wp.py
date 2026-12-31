@@ -52,6 +52,11 @@ def article(i, ks, names):
     pic = re.search(r"\{\{(.*?)\}\}", a); b = [small(" · ".join(who))] if who else []
     if voice: b.append(block("audio", f'<figure class="wp-block-audio"><audio controls src="{S}{voice[1]}" preload="none"></audio><figcaption class="wp-element-caption">دەنگی دەستکرد: Vekol TTS, Revge, CC BY-NC 4.0</figcaption></figure>'))
     return dict(title=t, content="\n\n".join(b + [blocks(a)]), day=f"{d[3]}-{d[2]}-{d[1]}", pic=html.unescape(pic[1]) if pic else "", cats=[names[k] for k in ks if names.get(k)])
+def short(c):   # the line that Google and shared links show under the title
+    for t in re.findall(r"<!-- wp:paragraph -->\s*<p>(.*?)</p>", c, re.S):
+        t = re.sub(r"\s+", " ", plain(t))
+        if len(t) > 59 and not re.match(r"(?:نووسین|نوسین|نووسه|وەرگێڕان|و:|ن:|ئامادەکرد|سەرچاوە|لە ئینگلیزی)", t): return t if len(t) < 171 else t[:170].rsplit(" ", 1)[0] + "…"
+    return ""
 def picture(u):
     i = key(u); r = [m for m in api(f"media/?search={i}&number=5&fields=ID,URL,file")["media"] if i in m["URL"]]
     if r: return r[0]["ID"], r[0]["URL"]
@@ -85,7 +90,7 @@ def run():
             if i in there and not w: old[i] = dict(h=h); continue   # came with the first import: leave as it is
             for c in a["cats"]:
                 if c not in C: C[c] = api("categories/new", dict(name=c))["ID"]
-            d = dict(title=a["title"], content=a["content"], categories_by_id=[C[c] for c in a["cats"]], status="publish")
+            d = dict(title=a["title"], content=a["content"], categories_by_id=[C[c] for c in a["cats"]], status="publish", excerpt=short(a["content"]))
             for u in dict.fromkeys(re.findall(r"\{\{(.*?)\}\}", a["content"])):   # every picture goes into the library of the blog
                 try: n, v = picture(html.unescape(u))
                 except Exception as e: print("picture:", i, e); n, v = 0, html.unescape(u); h = ""   # tried again next time

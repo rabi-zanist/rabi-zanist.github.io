@@ -1,0 +1,38 @@
+name: WordPress
+# after each publish: his new or changed articles are copied to rabizanist.wordpress.com (content/wp.py). Needs the repository secret WP_TOKEN
+on:
+  workflow_run:
+    workflows: [Website]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wordpress
+jobs:
+  copy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            /content/wp.py
+            /content/wp.json
+          sparse-checkout-cone-mode: false
+          filter: blob:none
+      - name: Copy
+        env:
+          WP_TOKEN: ${{ secrets.WP_TOKEN }}
+        run: python3 content/wp.py
+      - name: Remember what was sent
+        if: always()
+        run: |
+          test -f content/wp.json || exit 0
+          git config user.name "wordpress"; git config user.email "wordpress@users.noreply.github.com"
+          git add content/wp.json
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "WordPress copy"
+          for k in 1 2 3 4 5; do git push -q origin HEAD:main && break; git pull -q --rebase origin main; sleep 5; done

@@ -323,9 +323,9 @@ def run():
     names.setdefault("siyaset", "بلۆگی سەرلەهەوران")
     old = json.loads(STATE.read_text(encoding="utf8")) if STATE.exists() else {}
     if len(L) < 100: raise SystemExit("the list of articles looks broken: nothing copied")
-    there = {}; n = 1
+    there = {}; bare = set(); n = 1
     while True:
-        r = api(f"posts/?number=100&page={n}&status=publish,draft,private,future&fields=ID,slug")["posts"]; there.update({p["slug"]: p["ID"] for p in r}); n += 1
+        r = api(f"posts/?number=100&page={n}&status=publish,draft,private,future&fields=ID,slug,tags")["posts"]; there.update({p["slug"]: p["ID"] for p in r}); bare.update(p["slug"] for p in r if p.get("tags") == {} or p.get("tags") == []); n += 1
         if len(r) < 100: break
     C = {html.unescape(c["name"]): c["ID"] for c in api("categories/?number=100&fields=ID,name")["categories"]}; done = 0
     for i, ks in L.items():
@@ -335,6 +335,9 @@ def run():
             if not a: continue
             if "ڤیدیۆکان" in a["cats"]: a["v"] = 2
             h = hashlib.sha1(json.dumps(a, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]; w = old.get(i, {})
+            if i in bare and len(bare) < 30:   # an article without tags gets them
+                try: api(f"posts/{there[i]}", dict(tags=tags(a["title"], a["content"], a["cats"]))); print("tags:", i)
+                except Exception as e: print("tags:", i, e)
             if w.get("h") == h: continue
             if i in there and not w: old[i] = dict(h=h); continue   # came with the first import: leave as it is
             for c in a["cats"]:

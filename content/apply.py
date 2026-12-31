@@ -26,6 +26,7 @@ if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)
     for f in (C / "img").iterdir():
         if f.is_file() and f.name[0] != ".": shutil.copy(f, W / "up" / f.name)
+        if f.name.startswith("og-"): shutil.copy(f, W / "og" / f.name[3:])   # a share picture of a fixed page, og-about.jpg
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S); HR = re.compile(r'href="(?:\.\./)?(?:a/)?([\w-]+)\.html"')
 SEC = {}; where = {}
 for f in sorted((W / "c").glob("*.html")):

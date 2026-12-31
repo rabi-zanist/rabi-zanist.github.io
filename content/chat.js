@@ -143,5 +143,6 @@
       go.textContent = 'شاردنەوەی کورتە'; go.setAttribute('aria-expanded', 'true');
     };
   }
+  if (location.hash === '#ai') open(true);   // the WordPress blog sends people here to ask
   window.rzfind = async function (q) { return find(await load(), q).map(function (f) { return f.id + '/' + f.k + ' ' + f.t; }); };
 })();

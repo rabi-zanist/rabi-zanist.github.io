@@ -2,14 +2,14 @@
 import re, html
 NEW = {}   # address: (name, description)
 MAX = 4   # posts on the big picture
-SIDE = ["zanayroj", "ayin", "barudoxiroj"]; SMALL = 3   # posts in a small one
+SIDE = ["zanayroj", "ayin", "barudoxiroj", "video"]; SMALL = 3   # posts in a small one
 LI = re.compile(r"<li\b(?:(?!</li>).)*</li>", re.S)
 rd = lambda p: p.read_text(encoding="utf8"); wr = lambda p, t: p.write_text(t, encoding="utf8"); E = lambda t: html.escape(t, quote=True)
 
 def items(W, k):
     o = []
     for li in LI.findall(rd(W / f"c/{k}.html")):
-        a = re.search(r'href="\.\./(a/[\w-]+\.html)"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S); p = re.search(r'<img src="([^"]+)"', li); d = re.search(r"\d\d/\d\d/\d{4}", li)
+        a = re.search(r'href="\.\./([aw]/[\w-]+\.html)"', li); t = re.search(r"<h3>(.*?)</h3>", li, re.S); p = re.search(r'<img src="([^"]+)"', li); d = re.search(r"\d\d/\d\d/\d{4}", li)
         if a: o.append([a[1], html.unescape(t[1]) if t else "", re.sub(r"^\.\./", "", html.unescape(p[1])) if p else "", d[0] if d else ""])
     return o
 
@@ -38,11 +38,11 @@ def after(W):
     for k in SIDE:
         if k not in NEW: continue
         A = [(k, n, x) for n, x in enumerate(items(W, k)[:SMALL])]
-        side += show(A, "mini", E(NEW[k][0]), "h3") if A else f'<section class="rot mini wait">{ATOM if k == "zanayroj" else ""}<div class="cap"><a class="ct" href="c/{k}.html">{E(NEW[k][0])}</a><p>یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p></div></section>'
+        side += show(A, "mini vids" if k == "video" else "mini", E(NEW[k][0]), "h3") if A else f'<section class="rot mini wait">{ATOM if k == "zanayroj" else ""}<div class="cap"><a class="ct" href="c/{k}.html">{E(NEW[k][0])}</a><p>یەکەم بابەت بەم زووانە لێرە دادەنرێت.</p></div></section>'
     f = W / "index.html"; s = rd(f)
     if 'class="news"' in s: return
     if NEW: a = s.index('<section class="tm"'); s = s[:a] + f'<div class="news{"" if side else " one"}">{box}{f'<div class="side">{side}</div>' if side else ""}</div>' + s[a:]
-    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?8"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
+    s = s.replace("</head>", '<link rel="stylesheet" href="top.css?9"></head>', 1).replace("</body>", '<script src="top.js?4" defer></script></body>', 1)
     wr(f, s)
     here = __import__("pathlib").Path(__file__).parent
     for n in ("top.css", "top.js"): wr(W / n, rd(here / n))

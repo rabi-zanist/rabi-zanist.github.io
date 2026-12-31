@@ -107,7 +107,7 @@ def before(W, C, posts):
 # the order of the front page while none is set in the admin: new posts, ways into the archive, then books and the rest
 IDS = [("news", 'class="news"'), ("secs", 'class="secg"'), ("tm", 'id="tm"'), ("bs", 'class="bs"'), ("mgs", 'class="mgs"'), ("mos", 'id="mos"'), ("sip", 'class="sipb"')]
 def after(W):
-    rows = {c["k"]: [x for x in LI.findall(rd(W / f'c/{c["k"]}.html')) if aid(x)] for c in CATS}
+    rows = {c["k"]: [x for x in LI.findall(rd(W / f'c/{c["k"]}.html')) if aid(x) or c["k"] == "video"] for c in CATS}
     f = W / "index.html"; s = rd(f); g = ""
     for c in CATS:
         if not c["grid"]: continue

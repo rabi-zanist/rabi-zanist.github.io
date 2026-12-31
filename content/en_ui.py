@@ -11,6 +11,8 @@ UI = {k.strip(): v.strip() for k, v in (l.split("=", 1) for l in """
 لڤینی زانستی = Lvin Science
 وانەکان = Lectures
 چاوپێکەوتنەکان = Interviews
+ڤیدیۆکان = Videos
+ڤیدیۆکانی حوسێن ڕابی = Videos of Hossien Rabi
 بلۆگی سەرلەهەوران = Head in the Clouds
 دەربارە = About
 زانستی ڕۆژ = Science of the Day

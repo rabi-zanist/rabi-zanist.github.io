@@ -18,6 +18,9 @@ posts = [p for p in load("posts") if re.fullmatch(r"[\w-]{1,60}", p.get("id", ""
 YT = re.compile(r'<p[^>]*>(?:\s|&nbsp;|<br\s*/?>)*(?:<a\b[^>]*>)?\s*https?://(?:www\.|m\.)?(?:youtu\.be/|youtube\.com/(?:watch\?(?:[^\s<"]*?(?:&amp;|&))?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])[^\s<]*\s*(?:</a>)?(?:\s|&nbsp;|<br\s*/?>)*</p>')
 for p in posts:
     if p.get("html"): p["html"] = YT.sub(r'<div class="b-vid"><iframe src="https://www.youtube-nocookie.com/embed/\1" title="YouTube" loading="lazy" allowfullscreen></iframe></div>', p["html"])
+for p in posts:   # a post with a YouTube video and no picture of its own takes the picture of the video
+    m = re.search(r"youtube(?:-nocookie)?\.com/embed/([\w-]{11})", p.get("html") or "")
+    if m and not p.get("img"): p["img"] = f"https://i.ytimg.com/vi/{m[1]}/hqdefault.jpg"; p["_yt"] = True
 import sections, top; sections.before(W, C, posts)   # the categories, set in /admin/
 if (C / "img").exists():
     (W / "up").mkdir(exist_ok=True)
@@ -41,6 +44,7 @@ def pic(p, r): i = p.get("img") or ""; return i if re.match("https?:", i) else r
 def row(p, r):
     i = pic(p, r); y = (p.get("date") or "")[:4]
     c = f'<img src="{E(i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' if i else f'<div class="yr">{y}</div>'
+    if p.get("_yt"): c = f'<span class="vd">{c}</span>'   # with the play sign
     return f'<li class="k" data-s="{E(" ".join(p["secs"]))}"><a href="{r}a/{p["id"]}.html">{c}<h3>{E(p["title"])}</h3></a><div class="m">{" · ".join(E(x) for x in (show(p.get("date")), names(p)) if x)}</div></li>'
 names = lambda p: "، ".join(SEC[k] for k in p["secs"])   # a post can be in several categories, the first is the main one
 def grid(s, ul, items):   # put the items into the page's list, newest first
@@ -74,7 +78,7 @@ for p in posts:
         cd, cw, ch = card(p, old); abs_ = MARK + cd
         vo = re.search(r'<div class="vo".*?</div>(?:<script src="\.\./vo\.js" defer></script>)?', s, re.S) if old else None
         if vo and words(s.split('<div class="t">')[1].split('<div class="rel">')[0]) != words((p.get("html") or "") + " " + (p.get("extra") or "")): REVOICE.append(pid)   # the text was changed: it is read again
-        fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i else ""
+        fig = f'<figure><img src="{E(i)}" alt="{E(p.get("cap") or p["title"])}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<figcaption>{E(p["cap"])}</figcaption>' if p.get("cap") else "") + "</figure>" if i and not p.get("_yt") else ""
         meta = " · ".join(E(x) for x in (p.get("by"), show(p.get("date")), "سەرچاوە: " + p["src"].strip().replace(" · ", "، ") if (p.get("src") or "").strip() else "") if x)
         art = f'<article><h1>{ti}</h1><div class="m">{meta}</div>{vo[0] if vo else ""}{fig}<div class="t">{p.get("html") or ""}</div>{p.get("extra") or ""}'
         a, b = s.index("<article>"), s.index('<div class="rel">'); s = s[:a] + art + s[b:]
@@ -126,11 +130,21 @@ for g in pages:
         except Exception: print("page left out:", g.get("path")); traceback.print_exc()
 try: import watch; watch.build(W, TPL, MARK)
 except Exception: print("interview pages left out"); traceback.print_exc()
+# the videos category also lists every older video (interviews and talks), newest first; a video that is a post there is not listed twice
+f = W / "c/video.html"
+if f.exists() and '<ul class="l grid">' in rd(f):
+    s = rd(f); i = s.index('<ul class="l grid">') + len('<ul class="l grid">'); j = s.index("</ul>", i); L = LI.findall(s[i:j]); have = set(re.findall(r"/vi/([\w-]{11})/", s[i:j]))
+    for li in LI.findall(rd(W / "interviews.html")):
+        m = re.search(r'href="w/([\w-]{11})\.html"', li)
+        if m and m[1] not in have: have.add(m[1]); L.append(re.sub(r'\b(href|src)="(w|i|up)/', r'\1="../\2/', li).replace('class="k"', 'class="k" data-s="video"', 1))
+    L.sort(key=when, reverse=True); wr(f, s[:i] + "".join(L) + s[j:])
 top.NEW = {c["k"]: (c["name"], c["desc"]) for c in sections.CATS if c["slides"]}; top.after(W)
 for f in W.rglob("*.html"):   # the category filter over a list knows posts that are in several
     s = rd(f)
     if "e.dataset.s==s.value" in s: wr(f, s.replace("e.dataset.s==s.value", 'e.dataset.s.split(" ").includes(s.value)'))
 sections.after(W)
+for n, x in (("t.js", rd(C / "vid.js")), ("s.css", ".vd{overflow:hidden}.vpv{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:0;transform:scale(1.3)}.vd:has(.vpv)::before,.vd:has(.vpv)::after,.sd:has(.vpv)::before{opacity:0!important}")):   # videos play under the mouse
+    if x[:40] not in rd(W / n): wr(W / n, rd(W / n) + "\n" + x)
 # where a text comes from stands at its end, a web address as a short link
 def source(t):
     t = html.unescape(t).strip(); return re.sub(r"https?://[^\s<>«»]+", lambda m: f'<a href="{E(m[0])}" dir="ltr" rel="noopener">{E(re.sub(r"^https?://(www[.])?", "", m[0]).split("/")[0])}</a>', E(t).replace("&amp;", "&") if "://" in t else E(t))

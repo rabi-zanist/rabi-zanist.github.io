@@ -68,7 +68,7 @@ def build(W, posts, live):
     D.mkdir(exist_ok=True); q = D / "queue.json"; Q = set(json.loads(rd(q))) if q.exists() else set(); off = {p["id"] for p in live if p.get("noen")}; IX = []; OK = []; T = en_ui.HAND()
     for p in posts:
         i = p["id"]; f = W / f"a/{i}.html"
-        if not (i in Q or re.match(r"n\d{8}", i) and p.get("o")) or i in off or not f.exists(): continue
+        if not (i in Q or re.match(r"n\d{8}", i) and (p.get("o") or p.get("s") == "video")) or i in off or not f.exists(): continue
         s = rd(f); src, m = cut(s); wr(W / f"en/src/{i}.json", json.dumps(src, ensure_ascii=False)); IX.append(dict(i=i, h=src["h"], n=len(src["b"]))); g = D / f"{i}.json"
         if g.exists():
             e = json.loads(rd(g)); k = html.unescape(re.sub("<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", s, re.S)[1])); e["t"] = e["t"] if e.get("x") else T.get(re.sub(r"\s+", " ", k).strip(), e["t"]); OK.append((p, s, m, e))
